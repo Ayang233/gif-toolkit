@@ -3,21 +3,13 @@ package com.ayang.giftoolkit.screens
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,12 +35,14 @@ import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.glass.Close
-import top.yukonga.miuix.kmp.icon.glass.FolderOutline
-import top.yukonga.miuix.kmp.icon.glass.Delete
-import top.yukonga.miuix.kmp.icon.glass.Download
-import top.yukonga.miuix.kmp.icon.glass.File
-import top.yukonga.miuix.kmp.icon.glass.Share
+import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.icon.symbol.Download
+import top.yukonga.miuix.kmp.icon.symbol.File
+import top.yukonga.miuix.kmp.icon.symbol.Folder
+import top.yukonga.miuix.kmp.icon.symbol.Share
+import top.yukonga.miuix.kmp.symbol.SymbolWeights
+import top.yukonga.miuix.kmp.symbol.VariableSymbol
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
@@ -57,7 +51,6 @@ import top.yukonga.miuix.kmp.glass.GlassCard
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDialogButton
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
-import top.yukonga.miuix.kmp.glass.GlassIconButton
 import java.io.File
 
 @Composable
@@ -171,7 +164,7 @@ fun LibraryScreen(app: AppState) {
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Icon(
-                                imageVector = MiuixIcons.Glass.FolderOutline,
+                                painter = rememberSymbolPainter(MiuixIcons.Symbol.Folder),
                                 contentDescription = null,
                                 modifier = Modifier.size(IconSizes.Empty),
                                 tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
@@ -223,7 +216,7 @@ private fun FileRow(
     ArrowPreference(
         title = file.name,
         summary = "${formatSize(file.length())} · ${formatTime(file.lastModified())}",
-        startAction = { LeadingIcon(MiuixIcons.Glass.Light.File) },
+        startAction = { LeadingIcon(MiuixIcons.Symbol.File, weight = SymbolWeights.Light) },
         onClick = onClick,
     )
 }
@@ -231,15 +224,15 @@ private fun FileRow(
 /**
  * 文件操作面板（只按 MIUIX 官方写法组装，不参考任何第三方 App 的自定义组合）。
  *
- * 依据（全部来自 MIUIX 源码 `5ff41ba9`）：
- * - 面板：官方 [GlassBottomSheet]（`docs/demo/GlassBottomSheetDemo.kt` 的玻璃弹层示例），
+ * 依据（全部来自 MIUIX 源码 `02da3840`）：
+ * - 面板：官方 [GlassBottomSheet]（`component/GlassBottomSheetDemo.kt` 的玻璃弹层示例），
  *   标题居中、采样页面录制层、行直接落在面板上 —— 官方玻璃示例不套 `Card` 分组，
  *   只有非玻璃的 `OverlayBottomSheet` 示例（`component/BottomSheetSection.kt`）才用
  *   `SmallTitle + Card(secondaryContainer)`；
  * - 行：官方 [BasicComponent]，最小行高 56dp / 行内边距 16dp / 图文间距 8dp 全吃默认值，
  *   不在调用点手写 `Row + clickable + padding`；
- * - 行图标：官方 example 的 Glass 图标统一 `Modifier.size(28.dp)`
- *   （`GlassPage.kt:325/359/372`、`IconPage.kt:266`、`PullToRefreshPage.kt:121`）；
+ * - 行图标：符号图标是 24dp 画布（`Icon.kt` 的私有 `DefaultIconSizeModifier`），
+ *   取 `IconSizes.Row`；旧 Glass 族那套 28dp 是 28dp 画布的遗留，已随图标族更换收回；
  * - 收尾：官方 `component/BottomSheetSection.kt:258-266` 的「导航条 + captionBar」留白。
  *
  * 头部 `startAction` / `endAction` 在官方组件里是可选参数（`OverlayBottomSheet` 文档的
@@ -263,13 +256,15 @@ private fun FileActionSheet(
         backdrop = backdrop,
         onDismissRequest = onDismiss,
         onDismissFinished = onDismissFinished,
-    ) {
+    ) { innerPadding ->
+        // 内容槽位的 `PaddingValues` 是面板的顶部标题区留白（`progressiveBlur = true` 时
+        // 标题会盖在正文上）。官方 `component/GlassBottomSheetDemo.kt` 把它 `.padding(innerPadding)`
+        // 消费掉，这里跟着做 —— 不吃就等于自己假设"面板没有标题"。
+        // 底部留白交给官方写法：`navigationBarsPadding()` + 16dp 呼吸位。
         Column(
-            // 底部留白交给官方写法：`navigationBarsPadding()`（面板自己会处理 captionBar 一档）
-            // + 16dp 呼吸位，与官方 `component/GlassBottomSheetDemo.kt` 的收尾完全一致。
-            // 之前是手算 `navigationBars + captionBar` 的 Spacer —— 又一处自己复刻 inset。
             modifier = Modifier
                 .fillMaxWidth()
+                .padding(innerPadding)
                 .navigationBarsPadding()
                 .padding(bottom = 16.dp),
         ) {
@@ -277,9 +272,9 @@ private fun FileActionSheet(
             // 提供官方半透明填充，行本身保持清晰。官方 `GlassBottomSheetDemo.kt:56` 同款，
             // 之前是三行直接铺在玻璃材质上，文字与背景的对比度全靠材质自己撑。
             GlassCard(modifier = Modifier.fillMaxWidth()) {
-                SheetActionRow(MiuixIcons.Glass.Download, "保存到相册", onClick = onSave)
-                SheetActionRow(MiuixIcons.Glass.Share, "分享", onClick = onShare)
-                SheetActionRow(MiuixIcons.Glass.Delete, "删除", destructive = true, onClick = onDelete)
+                SheetActionRow(MiuixIcons.Symbol.Download, "保存到相册", onClick = onSave)
+                SheetActionRow(MiuixIcons.Symbol.Share, "分享", onClick = onShare)
+                SheetActionRow(MiuixIcons.Symbol.Delete, "删除", destructive = true, onClick = onDelete)
             }
         }
     }
@@ -288,14 +283,13 @@ private fun FileActionSheet(
 /**
  * 弹层里的一行：官方 [BasicComponent]（56dp 最小高、16dp 行内边距、8dp 图文间距全吃默认值）。
  *
- * 图标 28dp 是 MIUIX 官方 example 里 Glass 图标的统一尺寸
- * （`GlassPage.kt:325/359/372`、`IconPage.kt:266`、`MainPage.kt:224/254`、`PullToRefreshPage.kt:121`）；
+ * 图标走 `IconSizes.Row`（24dp，符号图标的默认画布），与行首图标同档；
  * 颜色取 `BasicComponentDefaults.titleColor` 的默认值（`onBackground`），破坏性操作用 `error`。
  * 不要在调用点再写 `Row + clickable`，也不要自己塞 `IconButton`。
  */
 @Composable
 private fun SheetActionRow(
-    icon: ImageVector,
+    icon: VariableSymbol,
     label: String,
     destructive: Boolean = false,
     onClick: () -> Unit,
@@ -306,7 +300,7 @@ private fun SheetActionRow(
         titleColor = BasicComponentDefaults.titleColor(color = color),
         startAction = {
             Icon(
-                imageVector = icon,
+                painter = rememberSymbolPainter(icon),
                 contentDescription = null,
                 modifier = Modifier.size(IconSizes.Row),
                 tint = color,

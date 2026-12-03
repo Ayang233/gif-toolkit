@@ -49,9 +49,9 @@
 
 ## 技术栈
 
-- Kotlin Multiplatform 单模块，实现都在 `androidMain`；Compose Multiplatform 1.13.0-rc01
-- 组件全部用 Miuix（`miuix-ui` / `-preference` / `-icons` / `-glass` / `-glass-icons` / `-nav` / `-material` / `-squircle`），基线钉在 `e7c108ee`（= 0.9.5-rc01 + 10 个提交）
-- AGP 9.5.3 / Kotlin 2.4.21 / JDK 21 / minSdk 33 / targetSdk 36
+- Kotlin Multiplatform 单模块，实现都在 `androidMain`；Compose Multiplatform 1.13.0 正式版
+- 组件全部用 Miuix（`miuix-ui` / `-preference` / `-icons-symbol` / `-glass` / `-nav` / `-material` / `-squircle`），基线钉在 `02da3840`（= `v0.9.5-rc04`）
+- AGP 9.5.3 / Kotlin 2.5.0 / Gradle 9.9.3 / JDK 21 / minSdk 33 / targetSdk 36
 - GIF 编解码是纯 Kotlin 写的；取帧和 MP4 编码用系统的 `MediaMetadataRetriever`、`MediaCodec`
 
 ## 构建

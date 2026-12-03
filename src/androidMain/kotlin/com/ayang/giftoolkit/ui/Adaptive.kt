@@ -1,11 +1,16 @@
 package com.ayang.giftoolkit.ui
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Dp
@@ -133,4 +138,34 @@ fun shouldExpandNavigationRail(): Boolean {
             with(density) { windowInfo.containerSize.width.toDp() >= 1200.dp }
         }
     }.value
+}
+
+/**
+ * 是否处于多窗口（分屏 / 自由窗口 / 画中画之外的分屏形态）。
+ *
+ * 用途只有一个：**多窗口下不能给页面加设备屏幕圆角裁剪**。屏幕圆角是整机几何，
+ * 分屏窗口自己那圈圆角由系统画，再把 64dp 的设备圆角套到半屏窗口上，
+ * 页面四角会被切掉一大块（官方 `AppContent.kt:286` 就是这么处理的：
+ * `if (isInMultiWindowMode()) 0.dp else rememberNavSystemCornerRadius()`）。
+ *
+ * 官方把这段放在 example 的 `utils/AdaptiveUtils.android.kt`（`expect/actual`），
+ * 库里没有对应 API，所以这里按同一实现补一份：`LocalConfiguration` 读一次让组合跟随
+ * 窗口尺寸变化重算，然后问 Activity 的 `isInMultiWindowMode`。
+ */
+@Composable
+fun isInMultiWindowMode(): Boolean {
+    val context = LocalContext.current
+    // 读一次 Configuration：进出分屏 / 自由窗口会改它，避免组合不刷新。
+    LocalConfiguration.current
+    return remember(context) {
+        computedStateOf {
+            context.findActivity()?.isInMultiWindowMode == true
+        }
+    }.value
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }

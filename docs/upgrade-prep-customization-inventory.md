@@ -13,6 +13,17 @@
 >
 > 现状与逐条依据见 `docs/audit-self-built-wheels.md` §14 与 `docs/miuix-baseline-b00169ba-to-3c560868-diff.md`。
 
+> **1.18（2026-12-03，基线 `02da3840` / v0.9.5-rc04）再补充两条：**
+>
+> - 文中所有 `MiuixIcons.Glass.*` / `MiuixIcons.Glass.Light.*` / `MiuixIcons.extended.Back`
+>   已不存在：上游删除了 `miuix-glass-icons` 与 `miuix-icons`，统一成 `miuix-icons-symbol`
+>   （`MiuixIcons.Symbol.*` + 字重）。行首图标从 28dp 收到 24dp。见 `AGENTS.md` 第 10 条。
+> - `rememberBottomBarClearance()` 与手写 `layout { offset(-bottom) }` 两套底栏公式都已删除，
+>   底部留白与横向安全区由 `GlassNavigationBar` 自己处理。
+> - 页面录制层改用 `rememberLayerBackdrop(backgroundColor = …)`，不再手写 `drawRect + drawContent`。
+>
+> 本轮逐条结论见 `docs/audit-self-built-wheels.md` §15。
+
 > 性质：**只读审计**。本报告不改任何源码、文档或 git 状态，唯一产物是本文件。
 > 审计对象：`.`（HEAD `060c804`，`versionName 1.10` / `versionCode 12`，工作区干净）。
 > 审计时间：2026-11-20。

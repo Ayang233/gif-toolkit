@@ -4,7 +4,7 @@
 > 本文是**机制与操作手册**；某一次升级的具体差异分析见
 > `docs/miuix-baseline-<旧sha>-to-<新sha>-diff.md`，定制面清单见 `docs/upgrade-prep-customization-inventory.md`。
 >
-> 适用基线：Miuix `3c560868`（= `v0.9.5-beta04`，2026-11-24）。本文所有命令都在
+> 适用基线：Miuix `02da3840`（= `v0.9.5-rc04`，2026-12-03）。本文所有命令都在
 > **仓库根目录**（Git Bash / zsh / bash）与 `../miuix/` 两个目录下执行，路径以实际工作区为准。
 
 ---
@@ -20,8 +20,9 @@
    它们逐条登记在本文 §4.2，每次升级按表核对即可，不需要重新审计整个项目。
 4. **本地可以随时删。** GitHub `origin` 保存了全部源码、文档与历史；`../miuix` 可由
    `scripts/setup-miuix.sh` 用脚本里钉住的 commit 一键重建；`local.properties` 与签名文件是唯一需要在仓库外另存的东西。
-5. **真正无法自动化的只有一种是「真机玻璃观感」。** 本机模拟器是软件渲染（SwiftShader），
-   `textureBlur` 不产出像素，玻璃相关的视觉回归必须在真机上做（见 §6.3）。
+5. **真正无法自动化的只有一种是「真机玻璃观感」。** 模拟器必须用 `-gpu host` 启动
+   （`emulator -avd <name> -gpu host`），此时 `textureBlur` / AGSL 渐进模糊与真机一致；
+   用 `-gpu swiftshader_indirect` 时 `textureBlur` 不产出像素，玻璃相关的最终观感仍建议真机确认（见 §6.3）。
 
 ---
 
@@ -45,7 +46,7 @@ val miuixDir = providers.environmentVariable("MIUIX_DIR").orNull?.let { file(it)
 includeBuild(miuixDir)
 ```
 
-- 为什么不用 Maven Central：`miuix-glass` / `miuix-glass-icons` **没有发布**到中央仓库（截至 0.9.5 开发线），
+- 为什么不用 Maven Central：`miuix-glass` / `miuix-icons-symbol` **没有发布**到中央仓库（截至 0.9.5 开发线），
   而 OS4 玻璃化必须用它们，所以只能从源码构建。
 - 为什么需要打补丁：Miuix 的 `build-logic` 在**配置阶段**执行 `git rev-list/rev-parse` 取版本号，
   而 composite build 下该子构建的工作目录是宿主工程（不是 git 仓库）→ `git` exit 128 → 同步直接失败。
@@ -57,7 +58,7 @@ includeBuild(miuixDir)
 
 | 位置 | 内容 | 作用 |
 | --- | --- | --- |
-| `scripts/setup-miuix.sh` `PINNED_REF` | `5ff41ba9` | **权威来源**：重建环境时切到这个 commit |
+| `scripts/setup-miuix.sh` `PINNED_REF` / `PINNED_TREE` | `02da3840` / `3c172f66…` | **权威来源**：重建环境时切到这个 commit；拿不到 commit 对象时用 tree 校验等价 |
 | `AGENTS.md`「构建环境的两个坑」第 1 条 | 基线 commit + 上次基线 + 升级注意事项 | 给人/AI 的上下文 |
 | `docs/miuix-baseline-<旧>-to-<新>-diff.md` | 每次升级的差异报告 | 审计与回溯依据 |
 
@@ -380,7 +381,7 @@ git push origin main --follow-tags
 | 内部契约变化 | 弹层不渲染、顶栏硬色带、TEXTURE 采样错位 | 私有 class/类型判断、Scaffold 宿主机制变化 | U01/U04/U09 逐条回归 |
 | 工具链抬升 | 配置期直接失败 | 上游抬 `compileSdk`/AGP/Kotlin | 看上游 `gradle/libs.versions.toml`；同步调整（已有 37.2 先例） |
 | R8 误删 | release 崩溃/白屏，debug 正常 | 新增反射/序列化类 | 每次升级都装 release 包跑一遍 |
-| 模拟器假象 | 模拟器上玻璃不显示/显示异常 | SwiftShader 无 `textureBlur` 输出 | 以真机为准，别为模拟器改实现 |
+| 模拟器假象 | 模拟器上玻璃不显示/显示异常 | 用 `-gpu swiftshader_indirect` 启动时无 `textureBlur` 输出 | 换 `-gpu host` 复验；仍异常再上真机，别为模拟器改实现 |
 | 版本号/发布事故 | 装了旧包、tag 打错 | 手改 `versionCode` 忘了改 | §6.3 流程 + 发布前检查清单 |
 | 误删/误覆盖 | 定制被官方文件覆盖 | 用"整目录覆盖"方式合入 | 永远不用 `checkout --theirs` 之类粗暴合并；只按 U/C 表逐点适配 |
 

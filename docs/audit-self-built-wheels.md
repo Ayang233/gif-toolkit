@@ -377,3 +377,56 @@
 - 模拟器（`-gpu host`）冒烟：首页 / 工具页 / 抠图调色板 / 作品页操作面板 / 删除确认框 /
   关于页（玻璃卡 + 渐变）/ 深色；无 FATAL、无 libhwui 栈溢出。
 - Switch 拖拽、Slider 点轨道定位是 beta04 的新交互，装机后确认可用。
+
+## 15. 补记：`02da3840` 轮（1.18，2026-12-03，v0.9.5-rc04）
+
+口径不变：只认 MIUIX 官方源码 / 官方 example。本轮 55 个提交，**新修 4 处**，
+其中 3 处是上游这一轮才补了官方能力（旧写法从"合规"变成"轮子"）。
+
+### 15.1 本轮新修
+
+| # | 位置 | 修前 | 修后 | 判据 |
+| --- | --- | --- | --- | --- |
+| W16 ⭐ | `ui/GlassScope.kt` `rememberPageBackdrop` | `rememberLayerBackdrop { if (opaque) drawRect(页面色); drawContent() }` —— 自己拼录制流程 | `rememberLayerBackdrop(backgroundColor = …)` | rc04 新增该参数（`LayerBackdrop.kt:53`），底色在**同一次录制**里画（`LayerBackdropModifier.kt:95-100`），自定义 `onDraw` 会绕过单趟优化。官方 `utils/PageUtils.kt:322` 已改成这一行 |
+| W17 ⭐ | `App.kt` `PageNavigationBar` | 手写 `layout { offset(-bottom) }` 复刻底栏浮起留白 + `defaultWindowInsetsPadding = false` | 只留 `padding(horizontal = 24.dp)` | rc04 官方 `GlassPage.kt:296-306` 删掉了同一段；`GlassNavigationBar` 默认自己算 `max(navigationBars, captionBar)`（三档取整 + captionBar 动画）并吃横向 cutout。**这也是本项目最后一处"复刻库内部公式"** |
+| W18 | `App.kt` `NavDisplayEffects` | 任何窗口形态都用设备圆角裁剪 | `if (isInMultiWindowMode()) 0.dp else rememberNavSystemCornerRadius()` | 官方 `AppContent.kt:286`；分屏窗口套整机圆角会切掉内容四角。库无该 API，按 example `AdaptiveUtils.android.kt:15-19` 补 `ui/Adaptive.kt` |
+| W19 | `screens/LibraryScreen.kt` 操作面板 | 内容 lambda 忽略 `PaddingValues` | `.padding(innerPadding)` | `GlassBottomSheet` 的 content 是 `(PaddingValues) -> Unit`，`progressiveBlur` 时标题会盖在正文上；官方 `GlassBottomSheetDemo.kt:139` 消费它 |
+
+### 15.2 图标体系重建（W20，非"轮子"但属于同一类问题）
+
+上游删除了 `miuix-glass-icons` / `miuix-icons` 两个模块，合并为 `miuix-icons-symbol`。
+本项目 24 处图标引用全部改到 `MiuixIcons.Symbol.*`，并且**尺寸规则反了过来**：
+
+- 旧：Glass 族 28dp 画布 → 行首写 28dp（`IconSizes.Row`）。
+- 新：符号图标 24dp 画布（`Icon.kt` 私有 `DefaultIconSizeModifier`）→ 行首 24dp，
+  与官方 `ArrowPreference(startAction = { Icon(rememberSymbolPainter(...)) })` 同值；
+  顶栏玻璃胶囊里仍是 28dp（`GlassPage.kt:370`）。
+
+层级不再靠"两族图标"，而是同一符号的两个字重坐标：主入口 `Regular`（330f）、
+次级入口 `Light`（250f）。这与官方 `ae505dfe`（偏好行箭头统一 Light）是同一套语言。
+
+### 15.3 复核后仍然保留（本轮重新给理由）
+
+- `ui/ProgressButton.kt`：库仍无"进度按钮"（`Button.kt` 无 `progress` 形参）。容器是官方
+  `squircleSurface` + `semantics(Role.Button)` + `ButtonDefaults` 常量。
+- `ui/AnimatedTheme.kt`：`MiuixTheme(colors = …)` 重载**仍不提供** `LocalContentColor`
+  （`MiuixTheme.kt:54-72`），逐色过渡库也没有；补丁只能留着。`Colors` 仍是 53 个字段。
+- `ui/CombinedBackdrop.kt`：官方 example 仍有同名文件且实现逐行相同（rc04 未改），
+  库不提供。
+- `ui/bg/*`：example 复刻，本轮上游未改。
+- `ui/PageChrome.kt` 的 `Os4ListPage` / `pageContentPadding`：官方 example 有
+  `AppPageInsets` 一整套契约（`utils/PageUtils.kt:68-150`），但它是 example 级、不可 import，
+  且我们的两级契约（`LocalPageBottomInset` / `LocalRailInset`）语义不同，迁移收益小于回归风险。
+- `ui/Adaptive.kt` 阈值 840/600/1.2/1200：上游 `AdaptiveUtils.kt` 本轮未变，仍逐字一致。
+- `screens/AboutScreen.kt` 图标盒（88dp 白底 + `RoundedCornerShape(24)`）与标题
+  `textureBlur`：官方 `AboutPage.kt:241-298` 同结构，本轮未变。
+- `ui/Widgets.kt` 的 `pageColor()`：库仍没有"比卡片更凹"的档位（53 个角色全是抬升序列），
+  保留推导，但注释已改成真实理由。
+
+### 15.4 验证
+
+- `:assembleDebug` 通过；模拟器（`-gpu host`）逐页冒烟：首页 / 设置 / 主题（玻璃下拉）/
+  关于（渐变 + 模糊标题）/ 工具页 / 作品空态 / 横屏折叠 Rail / 深色 + Monet + AMOLED /
+  关玻璃档。无 FATAL、无 libhwui 栈溢出、无黑带花屏。
+- 与 1.17 截图逐页对照：图标形状一致（符号集是原 Glass 族同一批图形），行首图标 28 → 24dp 后
+  与文字的间距更贴近官方示例，未出现"图标变小"的观感问题。

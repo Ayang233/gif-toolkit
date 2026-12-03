@@ -17,7 +17,7 @@ src/androidMain/kotlin/com/ayang/giftoolkit/
 ├── data/SettingsStore.kt 外观设置持久层（SharedPreferences）
 ├── ui/
 │   ├── ToolCatalog.kt    十个工具的元数据（id / 标题 / 说明 / 分组 / 图标 / 按钮文案）
-│   ├── Widgets.kt        分组卡片、玻璃卡片 GlassCard、行、下拉、预览舞台、主操作条、pageColor/cardColor、图标尺寸
+│   ├── Widgets.kt        分组卡片、行、下拉、预览舞台、主操作条、pageColor/cardColor、图标尺寸（LeadingIcon 走 MiuixIcons.Symbol）
 │   ├── PageChrome.kt     页面骨架 Os4ListPage（整屏背景 / 固定大标题区 / 顶栏采样源）+ pageScrollModifiers + pageContentPadding
 │   ├── Adaptive.kt       宽屏判定（阈值与官方 AdaptiveUtils 一致）
 │   ├── GlassScope.kt     页面玻璃作用域 + PageTopBar（玻璃/普通两态）
@@ -64,6 +64,12 @@ adb shell am start -n com.ayang.giftoolkit/.MainActivity
    **录制层仍然不能上移到 `Scaffold` 自身。** 官方 `GlassPage.kt` 敢那么写，是因为它顶栏采的是
    `LocalTopAppBarBackdrop`（另一个 backdrop）；我们顶栏与内容**共用** `contentBackdrop`，
    录制层一旦包含顶栏，顶栏采样就会把正在采样的自己录进去 —— 1.4 试过，SIGSEGV。
+
+   **录制层垫底色只走库的 `backgroundColor`，不要手写 `drawRect + drawContent`。**
+   `rememberLayerBackdrop(backgroundColor = pageBaseColor())` 会在录制时先铺这层色再画内容，
+   而且**保持单趟录制**（`onDrawUnderlay` 那条路径复用同一次录制的图层）。自定义 `onDraw`
+   会绕过这个优化、多录一遍内容。官方 `utils/PageUtils.kt:322` 的 `rememberBlurBackdrop()`
+   就是这一行。关于页刻意不垫（背景是整屏渐变），传 `Color.Unspecified`。
 
    **新增一条坐标硬约束：弹层的采样源必须录在 `HorizontalPager` 外面。**
    Pager 的每一页按页宽错位摆放，页面内录制层上报的窗口坐标是**槽位坐标**
@@ -142,17 +148,30 @@ adb shell am start -n com.ayang.giftoolkit/.MainActivity
    `innerPadding` 的横向部分就是 `systemBars ∪ displayCutout`，横屏时挖孔落在起始边（本机 64dp）。
    曾经只让 `railInset`、把这段丢掉，结果侧栏自己吃了安全区、内容没跟上，横屏下被压住 52dp
    （`docs/os4-round9-audit.md` §1）。**不在 Scaffold 内容槽位里的控件**（底部主操作条、
-   页面级浮层控件等）用 `rememberHorizontalSafeInsets()` 自己取；贴底留白用
-   `rememberSystemBottomInset()` + 官方公式 `max(24.dp, 安全区 + 8.dp)`，不要再解屏幕圆角方程。
-10. **图标只用官方 Glass 族，不自绘、不混 `extended`。**
-    `MiuixIcons.Glass.X`（定色/Regular）给主入口、底栏、核心卡片；
-    `MiuixIcons.Glass.Light.X`（同族细线档）给设置、关于、作品等次级入口。
-    Glass 族是 **28dp 画布**（`buildHyperOSIcon` 里 `defaultWidth = 28.dp`），
-    塞进 24dp 槽位会明显偏小；列表统一 **28dp**（`IconSizes.Row`，与官方 example 的行首图标同值）。
-    尺寸只有 `IconSizes` 一个出处：`Row` 28 / `Action` 28 / `Inline` 19（行内小动作）/ `Empty` 44 / `Media` 28（媒体区占位）。
-    注意新版权重/命名变化：`Glass.Folder` / `Glass.Settings` 已改名成 `*Outline` / `*Fill`。
-    顶栏返回键玻璃档用 `Glass.ChevronBackward`（28dp），非玻璃档才用 extended 的 `Back`（24dp），
-    官方 `component/BackNavigationIcon.kt` 就是这么分的。
+   页面级浮层控件等）用 `rememberHorizontalSafeInsets()` 自己取。
+   **底栏是例外**：`GlassNavigationBar` 的 `defaultWindowInsetsPadding` 默认为 true，
+   它自己会吃掉 `displayCutout ∪ navigationBars` 的横向 padding，也会按
+   `max(navigationBars, captionBar)` 加底部留白（官方三档：≤16dp→20dp / ≥28dp→跟随 /
+   中间→12dp+安全区，并用 `animateDpAsState` 跟随 captionBar 进出场）。
+   所以 `PageNavigationBar` 只写 `padding(horizontal = 24.dp)`，**不要**再补横向安全区或底部
+   公式 —— 叠一层就是双重留白。`PrimaryActionBar` 不在库里，才继续用
+   `rememberSystemBottomInset()` + `max(24.dp, 安全区 + 8.dp)`。
+10. **图标只用库内置的可变符号图标（`MiuixIcons.Symbol`），不自绘、不分族。**
+    v0.9.5-rc03 起上游删掉了 `miuix-glass-icons` 与 `miuix-icons`（extended 线框集）两个模块，
+    统一成 `miuix-icons-symbol`：一套图形 + `150f..700f` 连续字重，用
+    `MiuixIcons.Symbol.X` + `rememberSymbolPainter(symbol, weight)`（或 `toImageVector()`）取用。
+    层级靠**字重**表达，不再靠"Glass 族 / extended 族"：
+    主入口、底栏、核心行用 `SymbolWeights.Regular`（330f，`LeadingIcon` 默认值），
+    设置 / 关于 / 文件这类次级入口用 `SymbolWeights.Light`（250f）。
+    尺寸只有 `IconSizes` 一个出处：`Row` 24（= 符号图标默认画布，官方
+    `ArrowPreference(startAction=…)` 同值）/ `Action` 28（顶栏玻璃胶囊，官方
+    `GlassPage.kt:370` 同值）/ `Inline` 19（行内小动作）/ `Empty` 44 / `Media` 24（媒体区占位）。
+    **旧的 28dp 行首尺寸已作废**：那是给 Glass 族 28dp 画布用的，套到符号图标上会明显偏大。
+    改名对照：`Glass.Folder*` → `Symbol.Folder`、`Glass.Settings*` → `Symbol.Settings`、
+    `Glass.Album` → `Symbol.Album1`、`Glass.ImageOutline` → `Symbol.Image`、`Glass.Close` → `Symbol.Close1`。
+    顶栏返回键玻璃档用 `Symbol.ChevronBackward`（28dp），非玻璃档用 `Symbol.Back`（24dp），
+    官方 `component/BackNavigationIcon.kt` 两档就是这么分的。
+    `GlassNavigationItem` 仍然吃 `ImageVector`，传 `symbol.toImageVector()`（官方 `AppContent.kt:215` 同款）。
 11. **`GlassDialog` / `GlassBottomSheet` 靠 Scaffold 宿主绘制，`GifApp` 最外层就是那个宿主。**
     它们通过 `MiuixPopupUtils.DialogLayout` 找到**最外层** Scaffold 的 `LocalRootDialogStates`，
     由那个 Scaffold 的 `MiuixPopupHost` 绘制。`GifApp` 因此套了一层
@@ -174,6 +193,14 @@ adb shell am start -n com.ayang.giftoolkit/.MainActivity
       自身模糊一起收（`GlassNavigationBar.kt:200`、`:256-266`），那就是"缩一下"的来源。
     - 一级页的 `BackHandler` 只在 `tab != 0` 时启用：tab 0 交还系统直接退出，
       官方 `MainScreenBackHandler`（`AppContent.kt:910`）就是这么写的，不要加退出确认框。
+    - **底栏的 insets 归组件自己**：`defaultWindowInsetsPadding` 默认 true 时
+      `GlassNavigationBar` 同时处理 `displayCutout ∪ navigationBars` 横向 padding 与
+      `max(navigationBars, captionBar)` 底部留白。0.9.5-rc04 官方把示例里手写的
+      `layout { offset(-bottom) }` + `defaultWindowInsetsPadding = false` 删了，本项目跟着删；
+      调用点只剩 `padding(horizontal = 24.dp)`。
+    - **多窗口下圆角裁剪置 0**：`NavDisplayEffects.cornerClipRadius` 取
+      `if (isInMultiWindowMode()) 0.dp else rememberNavSystemCornerRadius()`
+      （官方 `AppContent.kt:286`）。屏幕圆角是整机几何，套到分屏窗口上会把内容四角切掉一大块。
 13. **横屏导航形态照官方两档阈值走，不要自己定规则。**
     宽屏判定 `shouldShowSplitPane` = `≥840dp` 或（`≥600dp` 且高宽比 < 1.2）→ 用 `GlassNavigationRail`；
     是否展开看 `shouldExpandNavigationRail` = **`≥1200dp`**。手机横屏约 900dp，落在"有 Rail 但折叠"，
@@ -325,23 +352,36 @@ adb shell am start -n com.ayang.giftoolkit/.MainActivity
 
 ## 构建环境的两个坑
 
-1. 基线是 Miuix **`e7c108ee`**（= `v0.9.5-rc01` + 10 个提交，2026-11-26，
-   `example: Add new icon for iOS`），相对上一轮 `3c560868`（`v0.9.5-beta04`）走了 22 个提交；
-   逐项差异见 `docs/miuix-baseline-3c560868-to-e7c108ee-diff.md`。
-   上一轮基线 `3c560868`（见 `docs/miuix-baseline-b00169ba-to-3c560868-diff.md`），
-   更早的 `b00169ba`、`3526cfe2`（= `v0.9.5-beta03`）、`f3829d3d`（见 `docs/os4-round12-audit.md`）、
+1. 基线是 Miuix **`02da3840`**（= `v0.9.5-rc04`，2026-12-03，`library: Remove repeated words from
+   symbol names`），相对上一轮 `e7c108ee`（`v0.9.5-rc01` + 10 个提交）走了 55 个提交；
+   逐项差异见 `docs/miuix-baseline-e7c108ee-to-02da3840-diff.md`。
+   更早的 `e7c108ee`（见 `docs/miuix-baseline-3c560868-to-e7c108ee-diff.md`）、
+   `3c560868`（见 `docs/miuix-baseline-b00169ba-to-3c560868-diff.md`）、
+   `b00169ba`、`3526cfe2`（= `v0.9.5-beta03`）、`f3829d3d`（见 `docs/os4-round12-audit.md`）、
    `3177a684`（见 `docs/miuix-baseline-3177a684-to-5ff41ba9-diff.md`），升级前定制面清单见
    `docs/upgrade-prep-customization-inventory.md`。
-   **`v0.9.5-beta02` 起强制要求 Compose Multiplatform `1.13.0-rc01`**，不能只改 Miuix 版本。
+   **本轮工具链三件套一起动**：Kotlin `2.4.21` → `2.5.0`、Compose Multiplatform
+   `1.13.0-rc01` → `1.13.0` 正式版、Gradle `9.9.2` → `9.9.3`（AGP 仍是 9.5.3）。
+   KGP / `org.jetbrains.kotlin.plugin.compose` / `org.jetbrains.compose` 以及
+   `compose.runtime|foundation|ui` 这几处版本号必须**一起改**，漏一处会在编译器插件阶段报
+   "Compose compiler 与 runtime 版本不匹配"。
    升级前先看上游 `GlassTopAppBar` / `GlassNavigationBar` / `GlassBottomSheet` 的默认值有没有变 ——
    这几处我们**故意**不传参数、吃默认值，上游一改观感就跟着变。
-   刚踩过的一次（`e7c108ee`）：`BandOverhang` 36dp → 10dp、`ProgressiveBlurRadius` 80dp → 32dp、
-   渐进曲线改成线性；`GlassBottomSheet` 的 `progressiveBlur` 默认变成 false。都是官方的观感变化。
+   `02da3840` 这一轮**默认值零变化**（四个组件的 Height / Radius / Overhang / Margin / Padding /
+   Size / Distance / Alpha / Blur / Width 常量逐项比对过），观感变化来自两处**用法**变化：
+   `GlassNavigationBar` 自己吃 insets（我们不再传 `defaultWindowInsetsPadding = false`）、
+   以及图标族换成 `miuix-icons-symbol`。
+   历史上踩过的默认值漂移（`e7c108ee`）：`BandOverhang` 36dp → 10dp、`ProgressiveBlurRadius`
+   80dp → 32dp、渐进曲线改线性；`GlassBottomSheet` 的 `progressiveBlur` 默认变 false。
    底栏高度不再由我们复刻库内的 `floatingMargin` 公式（那条镜像已随 1.16 的
-   `Scaffold.bottomBar` 结构删除）；若将来又要在槽位外画导航，先想清楚这条公式怎么来。
+   `Scaffold.bottomBar` 结构删除，rc04 又删掉了手写 bottom inset）；
+   若将来又要在槽位外画导航，先想清楚这条公式怎么来。
    **从 0.9.5-beta01 起上游把 `compileSdk` 提到 37.2**，下游必须同步：
    `compileSdk { version = release(37) { minorApiLevel = 2 } }`，否则 AGP 配置期直接拒绝
    （`requires ... compile against version 37.2 or later`）。`targetSdk` 可以继续停在 36。
+   **模块清单也变了**：`miuix-glass-icons` 与 `miuix-icons` 被删除，新增 `miuix-icons-symbol`
+   与 `miuix-window`。依赖里还写着旧模块名会在配置期报
+   "Could not find top.yukonga.miuix.kmp:miuix-glass-icons"，看着像没同步源码，其实是模块没了。
    **还要同步 AGP 版本。** composite build 里宿主与 `../miuix` 是两个独立构建，
    但 AGP 只允许全构建一个版本：上游 `gradle/libs.versions.toml` 的 `agp` 一变，
    `build.gradle.kts` 不同步就会在依赖解析期失败
@@ -367,9 +407,14 @@ adb shell am start -n com.ayang.giftoolkit/.MainActivity
    `The given file ... is located outside the root directory ...bundleLibRuntimeToDirAndroidMain`，
    是 `../miuix/*/build` 里残留了旧基线的 class，删掉这些 `build/` 目录即可（不是代码问题）。
    每轮升级的差异与结论见 `docs/os4-round*-audit.md`。
-2. Miuix 的 `miuix-glass` / `miuix-glass-icons` 没有发布到 Maven Central，只能源码引入；
+2. Miuix 的 `miuix-glass` / `miuix-icons-symbol` 没有发布到 Maven Central，只能源码引入；
    且它的 `build-logic` 在配置阶段调 git，composite build 下必须补 `workingDir = rootDir`。
    `scripts/setup-miuix.sh` 会把这两件事都做掉。
+   脚本的基线校验分两级：先认 `PINNED_REF`（commit 对象在就连 HEAD 一起比）；
+   受限网络下本机没有该 commit 时（例如基线是用 release tarball 落地的），
+   退一步比 `PINNED_TREE`（上游该提交的 git tree 哈希）—— tree 相同即"代码就是这一版"。
+   **不要**再退回 `fetch 失败也 checkout main`：本地 `main` 可能是半年前的，
+   源码会被静默退回到 beta03 而脚本还打印"已退回到上游 main"（这轮真踩到了）。
 3. **带输入框的页面不要再自己加 `imePadding()`**：`Os4ListPage` 的 Scaffold 已经挂了
    （官方 `ComponentPage.kt:148` 同款），edge-to-edge 下 `adjustResize` 不会缩窗口。
    有底栏的页面，底栏高度要做成**真实布局内边距**（`LazyColumn(modifier = Modifier.padding(bottom = barHeight))`

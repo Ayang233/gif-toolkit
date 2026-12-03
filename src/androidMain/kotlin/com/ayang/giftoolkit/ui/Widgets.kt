@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,7 +27,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -41,14 +39,16 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.ProgressIndicatorDefaults
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.nav.core.rememberNavSystemCornerRadius
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.preference.SliderPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.glass.ImageOutline
+import top.yukonga.miuix.kmp.icon.symbol.Image
+import top.yukonga.miuix.kmp.symbol.SymbolWeights
+import top.yukonga.miuix.kmp.symbol.VariableSymbol
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 
 /**
  * 分组标题。
@@ -76,7 +76,8 @@ val LocalAmoled = compositionLocalOf { false }
  * 卡片底色 = 库的 `surfaceContainer`。
  *
  * 静态配色下它就是纯白（页面 #F7F7F7 / 卡片 #FFF），和 KernelSU、Updater 完全一致。
- * 不要拿 `surface` 当卡片色：Monet 下它会被映射成和页面同一个值，卡片直接消失。
+ * AMOLED 下单独压成近黑：官方色彩分级里没有 AMOLED 这一档（纯黑页面上 `surfaceContainer`
+ * 仍是 #242424，会浮出一块明显更亮的方块），所以这一档必须由我们给。
  */
 @Composable
 fun cardColor(): Color {
@@ -87,12 +88,18 @@ fun cardColor(): Color {
 }
 
 /**
- * 页面底色：由卡片色**算深一点**得到（浅色叠 3.5% 黑，深色叠 18% 黑）。
+ * 卡内画布（预览舞台）的底色：由卡片色**压深一档**得到（浅色叠 3.5% 黑，深色叠 18% 黑）。
  *
- * 为什么不直接用 `surface`：Miuix 在 Monet 下会把 `surface` / `surfaceContainer`
- * 压成同一个值（浅色都是 #ECEEF0、深色都是 #1E2022），无论用哪个当页面，
- * 都会和卡片糊成一片。以卡片色为基准反推页面，四套配色（静态/ Monet × 明/暗）
- * 都能保证"卡片浮在页面之上"的层次。
+ * 这是一个**库没有对应档位**的位置，不是自己另造一套配色：
+ * 官方 53 个颜色角色里，`surface` / `surfaceContainer` / `surfaceContainerHigh` /
+ * `surfaceContainerHighest` 全部是"页面 → 卡片 → 更高"的**抬升**序列，
+ * 没有一个"比卡片更凹"的档。预览画布必须比卡片暗一档才能看出边界，
+ * 所以只能以卡片色为基准反推 —— 四套配色（静态 / Monet × 明 / 暗）都能保证
+ * "画布凹进卡片、卡片浮在页面之上"这一层关系。
+ *
+ * 旧注释说的「Monet 会把 `surface` / `surfaceContainer` 压成同一个值」**已作废**
+ * （`3177a684` 起四套配色实测都不同值），不要再拿它当理由；
+ * 保留这个函数的原因是"没有凹档"，不是"颜色撞了"。
  */
 @Composable
 fun pageColor(): Color {
@@ -175,24 +182,29 @@ fun GroupCard(
 /**
  * 行首图标。
  *
- * 尺寸统一走 [IconSizes.Row]：Glass 图标是 28dp 画布（图形本身占不满，四周留了描边余量），
- * 直接塞进 24dp 槽位会显得比旧线框图标小一圈。26dp 是"视觉大小与旧图标对齐"的实测值。
+ * 图标族统一走库内置的**可变符号图标**（`MiuixIcons.Symbol`，v0.9.5-rc03 起取代
+ * `miuix-glass-icons` / `miuix-icons`）：一套图形 + `150f..700f` 连续字重，
+ * 不再有"Glass 族 / extended 线框族"两套并存的问题。
  *
- * **不再自己补 `padding(end = 4.dp)`。** 之前补那是为了把图标从文字边上推开一点 ——
- * 当时用的是 24dp 线框图标，`BasicComponent` 的固定 8dp 间距会显得贴字。
- * 现在图标全换成 Glass 族，28dp 画布里的图形本身四周还有 2~3dp 空白，
- * 实际视觉间距已经有 10dp 上下，再补 4dp 就过宽了。
- * 间距交回库：`BasicComponent` 里 `spacerPx = 8.dp` 是写死的，没有可调参数，
- * 调用方叠 padding 只会让这一行和别的行不一致。
+ * 字重按层级取：主入口用 [SymbolWeights.Regular]（330f），次级入口（设置、关于、文件行）
+ * 用 [SymbolWeights.Light]（250f）—— 这正是官方 example 里"主/次两级"的表达方式，
+ * 以前靠 `Glass` / `Glass.Light` 两个模块区分，现在只是同一个符号的两个字重坐标。
+ *
+ * 尺寸取 [IconSizes.Row] = 24dp：符号图标是 24dp 画布（`Icon.kt` 的私有
+ * `DefaultIconSizeModifier`），官方 `ArrowPreference(startAction = …)` 就是默认 24dp；
+ * 旧 Glass 族是 28dp 画布，所以之前写 28dp，换族后必须收回来。
+ *
+ * 间距交回库：`BasicComponent` 里 `spacerPx = 8.dp` 是写死的，调用方不要叠 padding。
  */
 @Composable
 fun LeadingIcon(
-    icon: ImageVector,
+    symbol: VariableSymbol,
     tint: androidx.compose.ui.graphics.Color = MiuixTheme.colorScheme.onBackground,
     size: Dp = IconSizes.Row,
+    weight: Float = SymbolWeights.Regular,
 ) {
     Icon(
-        imageVector = icon,
+        painter = rememberSymbolPainter(symbol, weight = weight),
         contentDescription = null,
         modifier = Modifier.size(size),
         tint = tint,
@@ -201,10 +213,10 @@ fun LeadingIcon(
 
 /** 图标尺寸的唯一出处，避免每个页面各写一个 `size(...)`。 */
 object IconSizes {
-    /** 列表行首。 */
-    val Row: Dp = 28.dp
+    /** 列表行首（= 库的符号图标默认画布 24dp）。 */
+    val Row: Dp = 24.dp
 
-    /** 顶栏动作按钮（`GlassIconButton` 内部 44dp 胶囊）。 */
+    /** 顶栏动作按钮（`GlassIconButton` 内部 44dp 胶囊）；官方顶栏图标统一 28dp。 */
     val Action: Dp = 28.dp
 
     /**
@@ -222,9 +234,9 @@ object IconSizes {
      * 媒体区 / 提示语里的内联图形（预览占位图标）。
      *
      * 与 [Empty] 分开：空态是"整页没有内容"的插画，视觉要重；这里是卡片里一块画布的占位，
-     * 超过 28dp 会把提示语挤到画布外面。
+     * 超过 24dp 会把提示语挤到画布外面。
      */
-    val Media: Dp = 28.dp
+    val Media: Dp = 24.dp
 }
 
 /**
@@ -306,7 +318,7 @@ fun SwitchRow(
     title: String,
     summary: String? = null,
     checked: Boolean,
-    icon: ImageVector? = null,
+    icon: VariableSymbol? = null,
     onChange: (Boolean) -> Unit,
 ) {
     SwitchPreference(
@@ -314,7 +326,7 @@ fun SwitchRow(
         onCheckedChange = onChange,
         title = title,
         summary = summary,
-        startAction = icon?.let { vector -> { LeadingIcon(vector) } },
+        startAction = icon?.let { symbol -> { LeadingIcon(symbol) } },
     )
 }
 
@@ -391,7 +403,7 @@ fun PreviewStage(
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Icon(
-                        imageVector = MiuixIcons.Glass.ImageOutline,
+                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Image),
                         contentDescription = null,
                         modifier = Modifier.size(IconSizes.Media),
                         tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,

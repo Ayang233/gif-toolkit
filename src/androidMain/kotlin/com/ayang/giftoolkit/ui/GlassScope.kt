@@ -13,12 +13,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Back
-import top.yukonga.miuix.kmp.icon.glass.ChevronBackward
+import top.yukonga.miuix.kmp.icon.symbol.Back
+import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop
@@ -93,28 +93,27 @@ val LocalRootBackdrop = compositionLocalOf<LayerBackdrop?> { null }
 /**
  * 页面级录制层：先铺一层页面底色，再录内容。
  *
- * **必须先铺底色再录内容**（官方 `rememberBlurBackdrop` 同款）：裸的 `rememberLayerBackdrop()`
- * 只录内容，卡片之间的空隙、列表 padding 区都是透明的；玻璃采样并模糊后，这些位置仍然是透明
- * —— 于是顶上那条带上内容原样透出来（看着像"糊影/重影"），而不是被糊成一层柔和的底色。
- * 填充用页面**真实**底色 `pageBaseColor()`（= `MiuixTheme.colorScheme.surface`）：
- * 玻璃在没有内容可采的地方只能看到这层垫色，垫色与页面不一致就会显出一块色差方块。
+ * **必须垫底色**：裸的 `rememberLayerBackdrop()` 只录内容，卡片之间的空隙、列表 padding 区
+ * 都是透明的；玻璃采样并模糊后，这些位置仍然是透明 —— 于是顶上那条带上内容原样透出来
+ * （看着像"糊影/重影"），而不是被糊成一层柔和的底色。
  *
- * 抽成一处是因为 `App.kt`（给底栏/侧栏采样）和每个页面（给顶栏采样）各需要一份，
- * 之前两处各写了一遍同样的 `drawRect + drawContent`。
+ * v0.9.5-rc04 起库直接提供了这件事：`rememberLayerBackdrop(backgroundColor = …)` 会在
+ * 录制时先 `drawRect(背景色)` 再画内容，**且保持单趟录制**（`onDrawUnderlay` 那条路径能复用
+ * 同一次录制的图层）。所以这里不再手写 `{ drawRect(surfaceColor); drawContent() }` ——
+ * 那是上一版唯一的"自己拼录制流程"，自定义 `onDraw` 会绕过库的单趟优化。
+ * 官方 `utils/PageUtils.kt:322` 的 `rememberBlurBackdrop()` 现在就是这一行。
+ *
+ * 底色用页面**真实**底色 [pageBaseColor]（= `MiuixTheme.colorScheme.surface`）：
+ * 玻璃在没有内容可采的地方只能看到这层垫色，垫色与页面不一致就会显出一块色差方块。
  */
 @Composable
-fun rememberPageBackdrop(opaqueBase: Boolean = true): LayerBackdrop {
-    // 垫的是**页面真实底色**（pageBaseColor），不是次级表面 pageColor()。
-    // 玻璃在没有内容的地方只能看到这层垫色；两者不一致时，玻璃面板会在页面上
-    // 显出一块比页面亮的方块 —— 深色静态下是 #1E1E1E 铺在 #000000 上（本轮 §2.2 实测）。
-    val surfaceColor = pageBaseColor()
-    return rememberLayerBackdrop {
+fun rememberPageBackdrop(opaqueBase: Boolean = true): LayerBackdrop =
+    rememberLayerBackdrop(
         // opaqueBase = false 只给「背景本身不透明」的页面用（目前只有关于页：
         // 它背后是一整块动态渐变，录制层再垫一层页面色会把渐变整块盖掉）。
-        if (opaqueBase) drawRect(surfaceColor)
-        drawContent()
-    }
-}
+        // `backgroundColor` 由库通过 rememberUpdatedState 读取，AMOLED 切换会即时跟随。
+        backgroundColor = if (opaqueBase) pageBaseColor() else Color.Unspecified,
+    )
 
 /**
  * @param opaqueBase 录制层是否先垫一层页面底色。默认 true；只有背景自己已经铺满不透明像素的
@@ -196,18 +195,18 @@ fun PageTopBar(
      */
     backdrop: Backdrop? = null,
 ) {
-    // 返回键照官方 `component/BackNavigationIcon.kt` 写：
-    // 玻璃档用 Glass 族 **ChevronBackward + 28dp + GlassIconButton**，非玻璃档才退回
-    // extended 的 `Back` + 24dp + IconButton。之前两档都用 extended 的 `Back`，
-    // 线宽比同栏其它 Glass 图标粗一档，也是 AGENTS.md 第 10 条"只用 Glass 族"的自相矛盾处。
-    // 28dp 是因为 Glass 族是 28dp 画布（`buildHyperOSIcon` 的 defaultWidth），
-    // 塞进 24dp 槽会明显偏小。
+    // 返回键照官方 `component/BackNavigationIcon.kt` 逐行写：
+    // 玻璃档用 `Symbol.ChevronBackward` + 28dp + GlassIconButton，
+    // 非玻璃档用 `Symbol.Back` + 24dp + IconButton，两档各给一个图标色
+    // （玻璃 onSurface / 非玻璃 onBackground）。
+    // v0.9.5-rc03 起官方把 Glass/extended 两族图标合并成可变符号图标，这条写法原样保留，
+    // 只是取图方式从 `imageVector = MiuixIcons.Glass.X` 换成 `painter = rememberSymbolPainter(...)`。
     val layoutDirection = LocalLayoutDirection.current
     val backIcon: @Composable () -> Unit = {
         if (onBack != null) {
             val glassIcon: @Composable () -> Unit = {
                 Icon(
-                    imageVector = MiuixIcons.Glass.ChevronBackward,
+                    painter = rememberSymbolPainter(MiuixIcons.Symbol.ChevronBackward),
                     contentDescription = "返回",
                     modifier = Modifier
                         .size(IconSizes.Action)
@@ -227,9 +226,13 @@ fun PageTopBar(
                     // 顶栏 slot 里的 LocalContentColor 是标题色（onSurface），
                     // 不写就会和标题同色，而不是官方那个"比标题深一档"的图标色。
                     Icon(
-                        imageVector = MiuixIcons.Back,
+                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Back),
                         contentDescription = "返回",
-                        modifier = Modifier.size(24.dp),
+                        modifier = Modifier
+                            .size(IconSizes.Row)
+                            .graphicsLayer {
+                                if (layoutDirection == LayoutDirection.Rtl) scaleX = -1f
+                            },
                         tint = MiuixTheme.colorScheme.onBackground,
                     )
                 }

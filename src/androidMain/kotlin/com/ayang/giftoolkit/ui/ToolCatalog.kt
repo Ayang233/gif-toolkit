@@ -1,17 +1,17 @@
 package com.ayang.giftoolkit.ui
 
-import androidx.compose.ui.graphics.vector.ImageVector
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.glass.Album
-import top.yukonga.miuix.kmp.icon.glass.Compress
-import top.yukonga.miuix.kmp.icon.glass.ConvertFile
-import top.yukonga.miuix.kmp.icon.glass.ConvertToGif
-import top.yukonga.miuix.kmp.icon.glass.Edit
-import top.yukonga.miuix.kmp.icon.glass.GridView
-import top.yukonga.miuix.kmp.icon.glass.Merge
-import top.yukonga.miuix.kmp.icon.glass.MotionPhoto
-import top.yukonga.miuix.kmp.icon.glass.Play
-import top.yukonga.miuix.kmp.icon.glass.VerticalSplit
+import top.yukonga.miuix.kmp.icon.symbol.Album1
+import top.yukonga.miuix.kmp.icon.symbol.Compress
+import top.yukonga.miuix.kmp.icon.symbol.ConvertFile
+import top.yukonga.miuix.kmp.icon.symbol.ConvertToGif
+import top.yukonga.miuix.kmp.icon.symbol.Edit
+import top.yukonga.miuix.kmp.icon.symbol.GridView
+import top.yukonga.miuix.kmp.icon.symbol.Merge
+import top.yukonga.miuix.kmp.icon.symbol.MotionPhoto
+import top.yukonga.miuix.kmp.icon.symbol.Play
+import top.yukonga.miuix.kmp.icon.symbol.VerticalSplit
+import top.yukonga.miuix.kmp.symbol.VariableSymbol
 
 /** 一个工具入口。id 是路由参数，也是导出文件的命名前缀。 */
 enum class Tool(
@@ -39,22 +39,24 @@ enum class Tool(
     /**
      * 列表行里对应的符号。
      *
-     * 用官方 **Glass 定色族**（HyperOS 图标集，28dp 画布）：这十个符号库里都有现成的，
-     * 不需要自绘。之前用的是 `extended` 线框集，两套混在一起看，线条粗细和图标留白都不一致 ——
-     * 这正是"图标风格不统一"最直接的来源。
+     * 用库内置的可变符号图标（`miuix-icons-symbol`）：v0.9.5-rc03 起官方移除了
+     * `miuix-glass-icons` 与 `miuix-icons` 两个模块，全部入口共用 `MiuixIcons.Symbol`，
+     * 十个工具在符号集里都有现成图形，不需要自绘，也不用再混"定色族 / 线框族"两套。
+     *
+     * 两处改名：旧 `Glass.Album` → `Symbol.Album1`，旧 `Glass.ImageOutline` → `Symbol.Image`。
      */
-    val icon: ImageVector
+    val icon: VariableSymbol
         get() = when (this) {
-            VIDEO_TO_GIF -> MiuixIcons.Glass.ConvertToGif
-            MVIMG_TO_GIF -> MiuixIcons.Glass.MotionPhoto
-            IMAGES_TO_GIF -> MiuixIcons.Glass.Album
-            GIF_EDIT -> MiuixIcons.Glass.Edit
-            GIF_COMPRESS -> MiuixIcons.Glass.Compress
-            GIF_CONNECT -> MiuixIcons.Glass.Merge
-            GIF_PUZZLE -> MiuixIcons.Glass.GridView
-            GIF_SPLIT -> MiuixIcons.Glass.VerticalSplit
-            GIF_TO_VIDEO -> MiuixIcons.Glass.ConvertFile
-            GIF_PLAYER -> MiuixIcons.Glass.Play
+            VIDEO_TO_GIF -> MiuixIcons.Symbol.ConvertToGif
+            MVIMG_TO_GIF -> MiuixIcons.Symbol.MotionPhoto
+            IMAGES_TO_GIF -> MiuixIcons.Symbol.Album1
+            GIF_EDIT -> MiuixIcons.Symbol.Edit
+            GIF_COMPRESS -> MiuixIcons.Symbol.Compress
+            GIF_CONNECT -> MiuixIcons.Symbol.Merge
+            GIF_PUZZLE -> MiuixIcons.Symbol.GridView
+            GIF_SPLIT -> MiuixIcons.Symbol.VerticalSplit
+            GIF_TO_VIDEO -> MiuixIcons.Symbol.ConvertFile
+            GIF_PLAYER -> MiuixIcons.Symbol.Play
         }
 
     /** 工具页里主按钮的文案。 */

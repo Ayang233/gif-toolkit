@@ -2,6 +2,37 @@
 
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)；`versionCode` 随版本递增。
 
+## 1.18 — 2026-12-03
+
+**升级**
+
+- Miuix 基线从 `e7c108ee`（`v0.9.5-rc01` + 10 个提交）升到 `02da3840`（`v0.9.5-rc04`），55 个提交。
+  差异见 `docs/miuix-baseline-e7c108ee-to-02da3840-diff.md`。
+- Kotlin 2.4.21 → 2.5.0，Compose Multiplatform 1.13.0-rc01 → 1.13.0 正式版，
+  Gradle 9.9.2 → 9.9.3（AGP 仍是 9.5.3，compileSdk 仍是 37.2）。
+
+**图标**
+
+- 换成库内置的可变符号图标（`miuix-icons-symbol`）：上游在 rc03 删除了 `miuix-glass-icons`
+  与 `miuix-icons` 两个模块，本项目跟着合并成一套 `MiuixIcons.Symbol.*`。
+  层级改用字重表达（主入口 Regular 330f、次级入口 Light 250f），不再分"定色族 / 线框族"。
+- 行首图标从 28dp 收到 24dp：24dp 是符号图标的默认画布，也是官方 `ArrowPreference` 的行首值；
+  28dp 是旧 Glass 族画布尺寸，套到符号图标上会明显偏大。顶栏玻璃按钮里的图标仍是 28dp。
+
+**调整（自造轮子换成官方实现）**
+
+- 页面录制层改用 `rememberLayerBackdrop(backgroundColor = …)`：底色垫在同一次录制里，
+  不再手写 `{ drawRect(颜色); drawContent() }` —— 自定义 `onDraw` 会绕过库的单趟录制优化。
+  关于页背景是整屏渐变，传 `Color.Unspecified`。
+- 底栏删除手写的底部留白布局（`layout { offset(-bottom) }`）与 `defaultWindowInsetsPadding = false`：
+  rc04 官方示例也删了这段，`GlassNavigationBar` 自己按 `max(navigationBars, captionBar)` 留白、
+  自己吃横向挖孔安全区。调用点只剩 24dp 横向边距，不再可能和库叠成双重留白。
+- 多窗口（分屏 / 自由窗口）下不再给页面加设备屏幕圆角裁剪（`cornerClipRadius = 0.dp`），
+  圆角是整机几何，套到半屏窗口上会切掉内容四角。
+- 作品操作面板的内容槽位消费官方 `PaddingValues`，不再假设面板没有标题区。
+- `pageColor()` / `cardColor()` 的注释改成真实理由（官方色彩分级里没有"比卡片更凹"的档位），
+  删掉已作废的"Monet 会把 surface 和 surfaceContainer 压成同一个值"。
+
 ## 1.17 — 2026-11-26
 
 **图标**

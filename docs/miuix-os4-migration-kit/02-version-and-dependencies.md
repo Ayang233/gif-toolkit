@@ -57,11 +57,17 @@ miuix-preference          miuix-blur ── api ──> miuix-material
    │                           │
    └────────────> miuix-glass ─┘── api ──> miuix-ui
                        ▲
-miuix-glass-icons ── api ──> miuix-core
-miuix-icons      ── api ──> miuix-core
+miuix-icons-symbol ── api ──> miuix-core
 miuix-nav ── implementation ──> miuix-squircle, navigationevent, kotlinx-serialization
 miuix-window （仅 desktop，无 Android target）
 ```
+
+> **v0.9.5-rc03 起模块清单变了。** `miuix-glass-icons`（Glass 定色族）与 `miuix-icons`（extended 线框族）
+> 被**删除**，合并成 `miuix-icons-symbol`：`MiuixIcons.Symbol.*` + `150f..700f` 连续字重。
+> `miuix-ui` / `miuix-preference` / `miuix-glass` 对它都是 `implementation`（不透传），
+> 所以宿主必须自己 `implementation("top.yukonga.miuix.kmp:miuix-icons-symbol")`。
+> 取图用 `Symbol(...)` / `rememberSymbolPainter(...)` / `toImageVector()`；
+> 行首图标是 24dp 画布（不再是 Glass 族的 28dp），顶栏玻璃胶囊里仍是 28dp。
 
 可直接读出的重要事实：
 

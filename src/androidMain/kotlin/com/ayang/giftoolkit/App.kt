@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -27,12 +26,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.offset
 import androidx.core.view.WindowCompat
 import com.ayang.giftoolkit.data.SettingsStore
 import com.ayang.giftoolkit.screens.AboutScreen
@@ -55,9 +52,9 @@ import com.ayang.giftoolkit.ui.LocalWideLayout
 import com.ayang.giftoolkit.ui.Tool
 import com.ayang.giftoolkit.ui.backTransition
 import com.ayang.giftoolkit.ui.isGlassSupported
+import com.ayang.giftoolkit.ui.isInMultiWindowMode
 import com.ayang.giftoolkit.ui.pageBaseColor
 import com.ayang.giftoolkit.ui.rememberPageBackdrop
-import com.ayang.giftoolkit.ui.rememberSystemBottomInset
 import com.ayang.giftoolkit.ui.rememberWideLayout
 import com.ayang.giftoolkit.ui.shouldExpandNavigationRail
 import kotlinx.coroutines.launch
@@ -70,9 +67,10 @@ import top.yukonga.miuix.kmp.glass.GlassNavigationRail
 import top.yukonga.miuix.kmp.glass.GlassNavigationRailDefaults
 import top.yukonga.miuix.kmp.glass.rememberGlassNavigationRailState
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.glass.All
-import top.yukonga.miuix.kmp.icon.glass.FolderOutline
-import top.yukonga.miuix.kmp.icon.glass.SettingsOutline
+import top.yukonga.miuix.kmp.icon.symbol.All
+import top.yukonga.miuix.kmp.icon.symbol.Folder
+import top.yukonga.miuix.kmp.icon.symbol.Settings
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.nav.core.NavBackStack
 import top.yukonga.miuix.kmp.nav.core.NavDisplay
 import top.yukonga.miuix.kmp.nav.core.NavDisplayEffects
@@ -238,13 +236,14 @@ private fun GifAppContent() {
             ) {
                 Box(Modifier.fillMaxSize().background(pageBaseColor())) {
                     // 转场档位来自主题设置；圆角裁剪半径取设备真实屏幕圆角 ——
-                    // 用库的 `rememberNavSystemCornerRadius()`（官方 example `AppContent.kt:267` 同款），
+                    // 用库的 `rememberNavSystemCornerRadius()`（官方 example `AppContent.kt:286` 同款），
                     // 不再自己读 RoundedCorner / framework dimen。
+                    // 多窗口下置 0：屏幕圆角是整机几何，套到分屏窗口上会把内容四角切掉一大块。
                     val pageBackground = pageBaseColor()
                     val pageTransition = remember(app.backAnimation) {
                         backTransition(app.backAnimation)
                     }
-                    val cornerRadius = rememberNavSystemCornerRadius()
+                    val cornerRadius = if (isInMultiWindowMode()) 0.dp else rememberNavSystemCornerRadius()
                     val navEffects = remember(cornerRadius, pageBackground) {
                         // enableCornerClip / dimAmount 都吃 `NavDisplayEffects` 的默认值，不重复声明。
                         NavDisplayEffects(
@@ -263,9 +262,11 @@ private fun GifAppContent() {
                             // （AppContent.kt:685-727）：底栏进 `Scaffold` 的 `bottomBar` 槽位，
                             // 内容（Pager 与它的录制层）在槽位之外的 content 里。
                             //
-                            // 这样底栏高度由 Scaffold 自己量、以 `innerPadding` 下发，
-                            // 不再复刻 `GlassNavigationBar` 内部的 floatingMargin 公式
-                            // （上一版 `rememberBottomBarClearance()` 干的就是这件事）。
+                            // 这样底栏高度由 Scaffold 自己量、以 `innerPadding` 下发；
+                            // 底部留白（nav / caption bar）与横向挖孔全由 `GlassNavigationBar`
+                            // 自己的 `defaultWindowInsetsPadding` 处理，我们只给 24dp 横向边距。
+                            // 历史上这里复刻过库内的 floatingMargin（`rememberBottomBarClearance`）
+                            // 和手写 `layout { offset(-bottom) }`，两套都已删除（见 AGENTS 第 9/12 条）。
                             // 底栏仍然与录制层是**兄弟**节点：它在 bottomBar 槽位、不在录制层里，
                             // 所以不会采样到自己（AGENTS.md 第 1 条）。
                             //
@@ -410,27 +411,42 @@ private fun GifAppContent() {
 /**
  * 底栏 / 侧边栏的两组目标。
  *
- * 图标用 Glass 家族的 Outline 档（`FolderOutline` / `SettingsOutline`）：
- * 这是同一套图形里的细线权重，和首页的定色档同源，比混用旧的 `extended` 线框更统一。
- * 注意新版把 `Glass.Folder` / `Glass.Settings` 改名成了 `*Outline` / `*Fill`。
+ * 图标走库内置的可变符号图标（`MiuixIcons.Symbol`）：v0.9.5-rc03 起 `miuix-glass-icons`
+ * 与 `miuix-icons` 两个模块被移除，`GlassNavigationItem` 仍吃 `ImageVector`，
+ * 所以这里用官方的 `toImageVector()` 转换（官方 `AppContent.kt:215-219` 同款写法）。
  */
 private val navItems = listOf(
-    GlassNavigationItem(icon = MiuixIcons.Glass.All, label = "工具", contentDescription = "工具"),
-    GlassNavigationItem(icon = MiuixIcons.Glass.FolderOutline, label = "作品", contentDescription = "作品"),
-    GlassNavigationItem(icon = MiuixIcons.Glass.SettingsOutline, label = "设置", contentDescription = "设置"),
+    GlassNavigationItem(
+        icon = MiuixIcons.Symbol.All.toImageVector(),
+        label = "工具",
+        contentDescription = "工具",
+    ),
+    GlassNavigationItem(
+        icon = MiuixIcons.Symbol.Folder.toImageVector(),
+        label = "作品",
+        contentDescription = "作品",
+    ),
+    GlassNavigationItem(
+        icon = MiuixIcons.Symbol.Settings.toImageVector(),
+        label = "设置",
+        contentDescription = "设置",
+    ),
 )
 
 
 /**
  * 一级页底栏容器。
  *
- * 结构照官方 `GlassPage.kt:294-356`：横向 24dp 留白 + 底部留白自己量
- * `max(24dp, 安全区 + 8dp)`，并把这段留白并进 `bottomBar` 槽位高度 ——
- * 于是"列表末尾该空多少"由 Scaffold 的 `innerPadding` 精确给出，
- * 不再由我们复刻 `GlassNavigationBar` 内部的 `floatingMargin` 公式。
+ * 结构照官方 `GlassPage.kt:296-306`：`Column` 只给横向 24dp，
+ * **底部留白与横向安全区一概不自己算** —— `GlassNavigationBar` 的
+ * `defaultWindowInsetsPadding` 默认为 true，内部会：
+ * - 取 `max(navigationBars, captionBar)` 作为底部留白，并用 `animateDpAsState` 跟随
+ *   captionBar 的进出场，同时按官方三档（≤16dp → 20dp、≥28dp → 跟随、中间 → 12dp + 安全区）取整；
+ * - 给自身加 `displayCutout ∪ navigationBars` 的横向 padding（横屏挖孔就在起始边）。
  *
- * `defaultWindowInsetsPadding = false`：底部安全区已经在上面量过了，
- * 交给库再吃一遍会多让一截（官方同一个写法）。
+ * 0.9.5-rc04 官方把示例里那段手写 `layout { offset(-bottom) }` + `defaultWindowInsetsPadding = false`
+ * 删掉了，本项目跟着删除：那是我们最后一处复刻库内部浮起公式的地方。
+ * 也**不要**在调用点再补横向安全区，否则会和库内部那一层叠成双重留白。
  */
 @Composable
 private fun PageNavigationBar(
@@ -439,22 +455,10 @@ private fun PageNavigationBar(
     onSelect: (Int) -> Unit,
     backdrop: LayerBackdrop?,
 ) {
-    // 底部安全区 = max(navigationBars, captionBar)：自由窗口 / 桌面模式下 captionBar 非 0，
-    // 只取 navigationBars 会少让一截（上游 `GlassNavigationBar` 内部也是取这两者的较大值）。
-    val bottomInset = rememberSystemBottomInset()
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 24.dp)
-            .layout { measurable, constraints ->
-                val bottom = maxOf(24.dp, bottomInset + 8.dp)
-                    .roundToPx()
-                    .coerceIn(0, constraints.maxHeight)
-                val placeable = measurable.measure(constraints.offset(vertical = -bottom))
-                layout(placeable.width, placeable.height + bottom) {
-                    placeable.placeRelative(0, 0)
-                }
-            },
+            .padding(horizontal = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         GlassNavigationBar(
@@ -463,7 +467,6 @@ private fun PageNavigationBar(
             onSelect = onSelect,
             // 关掉玻璃时由库的 fallback 兜底：仍然是浮起胶囊 + 阴影 + 指示器。
             backdrop = backdrop,
-            defaultWindowInsetsPadding = false,
         )
     }
 }

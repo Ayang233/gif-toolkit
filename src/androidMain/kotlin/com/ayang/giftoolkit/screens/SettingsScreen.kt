@@ -9,8 +9,9 @@ import com.ayang.giftoolkit.ui.Os4ListPage
 import com.ayang.giftoolkit.ui.rememberAppVersion
 import com.ayang.giftoolkit.ui.rememberGlassScope
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.glass.Info
-import top.yukonga.miuix.kmp.icon.glass.Theme
+import top.yukonga.miuix.kmp.icon.symbol.Info
+import top.yukonga.miuix.kmp.icon.symbol.Theme
+import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 
 /**
@@ -41,7 +42,7 @@ fun SettingsScreen(
                 ArrowPreference(
                     title = "主题",
                     summary = "主题模式、AMOLED、玻璃与预测性返回",
-                    startAction = { LeadingIcon(MiuixIcons.Glass.Light.Theme) },
+                    startAction = { LeadingIcon(MiuixIcons.Symbol.Theme, weight = SymbolWeights.Light) },
                     onClick = onOpenTheme,
                 )
             }
@@ -55,7 +56,7 @@ fun SettingsScreen(
                 ArrowPreference(
                     title = "关于",
                     summary = "版本、源代码与开源许可",
-                    startAction = { LeadingIcon(MiuixIcons.Glass.Light.Info) },
+                    startAction = { LeadingIcon(MiuixIcons.Symbol.Info, weight = SymbolWeights.Light) },
                     onClick = onOpenAbout,
                 )
             }
