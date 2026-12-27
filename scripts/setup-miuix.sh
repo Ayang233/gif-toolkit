@@ -15,21 +15,23 @@
 set -euo pipefail
 
 MIUIX_REPO="https://github.com/compose-miuix-ui/miuix.git"
-# 上游 02da3840 = v0.9.5-rc04（2026-12-03，`library: Remove repeated words from symbol names`）。
-# 相对上一轮基线 e7c108ee（v0.9.5-rc01 + 10 个提交）走了 55 个提交，关键变化：
-#   b830b65d Kotlin 2.5.0、9bcfdf54 Compose Multiplatform 1.13.0 正式版、2e6265d0 Gradle 9.9.3
-#   801c5184 / b4a43ceb 删除 miuix-glass-icons 与 miuix-icons，改成内置 miuix-icons-symbol
-#   （MiuixIcons.Symbol.* + 150f..700f 连续字重）
-#   9423408e / 357914e5 rememberLayerBackdrop 新增 backgroundColor 参数，单趟录制
-#   4d051792 example 删掉底栏手写 bottom inset 布局，改吃 GlassNavigationBar 自己的 insets
-#   0a4929ff / f9b76e22 / b79f4457 模糊采样边界与着色器对齐修正
-# 本轮升级记录见 docs/miuix-baseline-e7c108ee-to-02da3840-diff.md。
+# 上游 11f6898c = v0.9.5-rc06 + 48 个提交（2026-12-27，`library: Add Boolean overload for Checkbox (#553)`）。
+# 相对上一轮基线 02da3840（v0.9.5-rc04）走了 73 个提交，关键变化：
+#   2e2ca714 所有控件统一平滑圆角与边缘高光（SquircleGeometry 收编进 miuix-material）
+#   b149b24b 新增 GlassActionBar，并重做条类组件（顶栏 / 底栏 / Rail）转场
+#   b316aa37 玻璃组件的下拉统一构建方式（GlassDropdownPreference 重写）
+#   ac88df87 / 797f6c2e / d035bac1 / 5c732e11 底栏底部留白改由屏幕圆角推导、统一 insets
+#   19da1585 / 801c18a5 重做 Monet 色彩映射与组件默认颜色，区分 surfaceContainer 层级
+#   496f81ae / b2c4c115 保证 squircle 路径凸性、缓存圆角轮廓、平滑端帽
+#   5ff95a6b / 07186eb1 / 32c389cf 弹窗 / 底部弹层 / 宽屏 Dialog 动效修正
+#   406d2d1f Gradle 9.9.4、729f24aa activity-compose 1.13.1（Kotlin 2.5.0 / CMP 1.13.0 / AGP 9.5.3 不变）
+# 本轮升级记录见 docs/miuix-baseline-02da3840-to-11f6898c-diff.md。
 # 若在受限网络下（github.com:443 不可达）本机无法 fetch 到这个提交，
 # 脚本会保留当前 HEAD 继续，不会把已有源码切走。
-PINNED_REF="02da3840"
+PINNED_REF="11f6898c"
 # 该提交的 git tree（内容哈希）。受限网络下本机可能没有这个 commit 对象
 # （例如用 release tarball 落地的基线），此时用 tree 校验等价性：tree 相同即"代码就是这一版"。
-PINNED_TREE="3c172f66ae429da99490020279ffaad96874d67d"
+PINNED_TREE="4fa7989ea848d57b090ca398f1f34fc57bf8156e"
 REF="${1:-$PINNED_REF}"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

@@ -2,7 +2,6 @@ package com.ayang.giftoolkit.ui
 
 import android.graphics.Bitmap
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -38,9 +37,12 @@ import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.ProgressIndicatorDefaults
+import top.yukonga.miuix.kmp.basic.SmallTitleDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.squircle.squircleSurface
+import top.yukonga.miuix.kmp.glass.GlassMotion
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
+import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
 import top.yukonga.miuix.kmp.preference.SliderPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -168,7 +170,9 @@ fun GroupCard(
 ) {
     Card(
         modifier = modifier
-            .padding(horizontal = 12.dp)
+            // 卡片水平外边距取官方 `GlassTopAppBarDefaults.HorizontalPadding`（12dp）：
+            // 官方 `GlassPage.kt` 就是用它同时对齐卡片、页签与顶栏控件，不再写死字面量。
+            .padding(horizontal = GlassTopAppBarDefaults.HorizontalPadding)
             .padding(bottom = bottomPadding),
         insideMargin = insideMargin,
         // 走 cardColor() 而不是库默认的 surfaceContainer：
@@ -218,14 +222,6 @@ object IconSizes {
 
     /** 顶栏动作按钮（`GlassIconButton` 内部 44dp 胶囊）；官方顶栏图标统一 28dp。 */
     val Action: Dp = 28.dp
-
-    /**
-     * 行内小动作（例如素材行的「清除」）。
-     *
-     * 这类图标跟行标题同排、视觉上要比行首图标轻一档，单独给一个值，
-     * 不要在调用点写 `19.dp` —— 尺寸只留一个出处。
-     */
-    val Inline: Dp = 19.dp
 
     /** 空态插画。 */
     val Empty: Dp = 44.dp
@@ -333,7 +329,7 @@ fun SwitchRow(
 /**
  * 说明段落。
  *
- * 左边距 28dp、上下 8dp，与官方 `SmallTitleDefaults.InsideMargin`（28dp, 8dp）同一套节奏 ——
+ * 内边距直接吃官方 `SmallTitleDefaults.InsideMargin`（28dp, 8dp），不写死字面量 ——
  * 28dp = 卡片外边距 12dp + `BasicComponentDefaults.InsideMargin` 16dp，
  * 和分组标题、卡片里的行标题落在同一条左边线上（之前写 10dp，比分组标题松一档）。
  */
@@ -341,7 +337,7 @@ fun SwitchRow(
 fun NoteText(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text,
-        modifier = modifier.padding(horizontal = 28.dp, vertical = 8.dp),
+        modifier = modifier.padding(SmallTitleDefaults.InsideMargin),
         style = MiuixTheme.textStyles.footnote1,
         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
     )
@@ -459,8 +455,11 @@ fun PrimaryActionBar(
     val layoutDirection = androidx.compose.ui.platform.LocalLayoutDirection.current
     val safeStart = safeInsets.calculateLeftPadding(layoutDirection)
     val safeEnd = safeInsets.calculateRightPadding(layoutDirection)
-    // 底部留白吃官方那一条（`GlassPage.kt:301`）：`max(24.dp, 安全区 + 8.dp)`。
-    // 上一版按屏幕圆角解方程自己算（`safeBottomGap`），属于自造几何，已删除。
+    // 底部留白：这是本项目给**通栏贴底操作条**定的公式 `max(24.dp, 安全区 + 8.dp)`，
+    // 与官方 `GlassPage` 旧示例同型；v0.9.5-rc06 起官方浮动胶囊（`GlassNavigationBar` /
+    // `GlassActionBar`）内部改用 `max(系统底部嵌入, (R × 0.38).coerceIn(12.dp, 28.dp))`
+    // 的圆角推导间距，但那是贴合胶囊形状的几何，不是通栏条。之前按屏幕圆角解方程自己算
+    // （`safeBottomGap`）属于自造几何，已删除。
     val bottomGap = maxOf(24.dp, rememberSystemBottomInset() + 8.dp)
     Column(
         modifier = Modifier
@@ -511,9 +510,12 @@ private fun ActionButton(
     onCancel: () -> Unit,
 ) {
     val primary = MiuixTheme.colorScheme.primary
+    // 数值过渡走官方 `GlassMotion.navContentFloat()`（150ms 标准缓动，库内说明就是
+    // "for anything animated as a plain number"），不再自定 `tween(300)`；它不带过冲，
+    // 进度填充不会短暂冲过 100%。
     val animatedProgress by animateFloatAsState(
         targetValue = if (busy) progress.coerceIn(0f, 1f) else 0f,
-        animationSpec = tween(durationMillis = 300),
+        animationSpec = GlassMotion.navContentFloat(),
         label = "actionButtonProgress",
     )
 

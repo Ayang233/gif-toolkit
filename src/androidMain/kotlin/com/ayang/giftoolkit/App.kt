@@ -7,11 +7,11 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -61,6 +61,7 @@ import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassNavigationBarDefaults
 import top.yukonga.miuix.kmp.glass.GlassNavigationBar
 import top.yukonga.miuix.kmp.glass.GlassNavigationItem
 import top.yukonga.miuix.kmp.glass.GlassNavigationRail
@@ -437,16 +438,24 @@ private val navItems = listOf(
 /**
  * 一级页底栏容器。
  *
- * 结构照官方 `GlassPage.kt:296-306`：`Column` 只给横向 24dp，
+ * 结构照官方 `GlassPage.kt` 的 `bottomBar`：`Box(fillMaxWidth + padding(horizontal = 24.dp),
+ * contentAlignment = BottomCenter)` 只给横向 24dp，
  * **底部留白与横向安全区一概不自己算** —— `GlassNavigationBar` 的
  * `defaultWindowInsetsPadding` 默认为 true，内部会：
- * - 取 `max(navigationBars, captionBar)` 作为底部留白，并用 `animateDpAsState` 跟随
- *   captionBar 的进出场，同时按官方三档（≤16dp → 20dp、≥28dp → 跟随、中间 → 12dp + 安全区）取整；
+ * - 底部留白取 `max(navigationBars, displayCutout, captionBar)` 与屏幕圆角推导出的最小间距
+ *   `(R × 0.38).coerceIn(12.dp, 28.dp)` 中的较大值（rc06 起；`captionBar` 进出场仍用
+ *   `animateDpAsState` 跟随）；
  * - 给自身加 `displayCutout ∪ navigationBars` 的横向 padding（横屏挖孔就在起始边）。
  *
  * 0.9.5-rc04 官方把示例里那段手写 `layout { offset(-bottom) }` + `defaultWindowInsetsPadding = false`
  * 删掉了，本项目跟着删除：那是我们最后一处复刻库内部浮起公式的地方。
  * 也**不要**在调用点再补横向安全区，否则会和库内部那一层叠成双重留白。
+ *
+ * **宽度要按官方示例限住**（v0.9.5-rc06 起）：`GlassNavigationBar` 根节点是 `fillMaxWidth()`，
+ * 不限宽就会在 411dp 竖屏上拉到 363dp，比官方胶囊上限宽出一大截。
+ * 官方 `GlassPage.kt` 传 `capsuleMaxWidth = GlassNavigationBarDefaults.maxWidth(itemCount)`，
+ * 并用 `widthIn(max = …)` 把布局盒也收到同一档。`maxWidth(itemCount)` 是库按项数算的上限
+ * （3 项 = 8×2 + 82×3 = 262dp），不要再抄公式里的数字。
  */
 @Composable
 private fun PageNavigationBar(
@@ -455,18 +464,22 @@ private fun PageNavigationBar(
     onSelect: (Int) -> Unit,
     backdrop: LayerBackdrop?,
 ) {
-    Column(
+    val capsuleMaxWidth = GlassNavigationBarDefaults.maxWidth(items.size)
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+        contentAlignment = Alignment.BottomCenter,
     ) {
         GlassNavigationBar(
+            modifier = Modifier.widthIn(max = capsuleMaxWidth),
             items = items,
             selectedIndex = selectedIndex,
             onSelect = onSelect,
             // 关掉玻璃时由库的 fallback 兜底：仍然是浮起胶囊 + 阴影 + 指示器。
             backdrop = backdrop,
+            // 胶囊宽上限同样吃官方公式：不给就会铺满整个布局盒。
+            capsuleMaxWidth = capsuleMaxWidth,
         )
     }
 }

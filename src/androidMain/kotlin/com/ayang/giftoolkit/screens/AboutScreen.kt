@@ -1,7 +1,6 @@
 package com.ayang.giftoolkit.screens
 
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -14,7 +13,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
@@ -39,7 +37,10 @@ import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.blur.textureBlur
 import top.yukonga.miuix.kmp.glass.GlassCard
+import top.yukonga.miuix.kmp.material.GlassShape
 import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.squircle.rememberSquircleShape
+import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.ui.graphics.BlendMode as ComposeBlendMode
 
@@ -48,7 +49,9 @@ private const val SOURCE_URL = "https://github.com/Ayang233/gif-toolkit"
 
 /**
  * 图标容器与主体尺寸，照 MIUIX 官方 `AboutPage.kt:243-262`：
- * 容器 `88.dp`、`RoundedCornerShape(24.dp)`、`clip = true`、白底，主体 `Image` 88dp。
+ * 容器 `88.dp`、白底、圆角 24dp 走库的 `squircleSurface`（rc06 起官方示例把
+ * `clip = true; shape = RoundedCornerShape(24.dp)` + `background(White)` 换成了它，
+ * 四角是连续曲率而不是正圆弧），主体 `Image` 88dp。
  *
  * **图标是普通静态图标，不走 `textureBlur`。** 官方 AboutPage 的图标就是
  * 白底圆角盒 + launcher 图，只有标题采样背景；这里与官方保持一致。
@@ -137,6 +140,11 @@ fun AboutScreen(
     // 直接构造会让 textureBlur 每帧重建 effect（官方注释里专门写了这一条）。
     // 它本身是 @Composable（内部按参数 remember），所以不能再套一层 remember。
     val logoColors = BlurDefaults.blurColors(blendColors = logoBlend)
+    // 标题的 textureBlur 形状同样走平滑圆角：官方 `AboutPage.kt` 现在传
+    // `rememberSurfaceShape(16.dp)`，那是 example 级的辅助函数，等价于这里的
+    // `rememberSquircleShape(GlassShape(16.dp))`（`ui/Theme.kt:80`）。
+    // 直接传 `RoundedCornerShape(16.dp)` 时 textureBlur 用的是圆弧轮廓，和卡片/图标对不齐。
+    val titleShape = rememberSquircleShape(remember { GlassShape(16.dp) })
 
     // 顶栏的采样源：渐变层 + 正文层叠加。
     // 正文层在顶栏那块区域是空的（顶部 40dp 图标留白），渐变层滚到底又会淡出
@@ -162,7 +170,7 @@ fun AboutScreen(
             ) {}
         },
         topBarBackdrop = topBarBackdrop,
-        largeHeader = { progress -> AboutHeader(progress, blurEnabled, bgBackdrop, logoColors, version) },
+        largeHeader = { progress -> AboutHeader(progress, blurEnabled, bgBackdrop, logoColors, titleShape, version) },
     ) {
         item(key = "about") {
             // `fillParentMaxHeight` 撑满一屏：内容再短也保证列表可滚，头部才收得回去。
@@ -220,6 +228,7 @@ private fun AboutHeader(
     blurEnabled: Boolean,
     bgBackdrop: top.yukonga.miuix.kmp.blur.LayerBackdrop,
     logoColors: top.yukonga.miuix.kmp.blur.BlurColors,
+    titleShape: top.yukonga.miuix.kmp.material.GlassShape,
     version: String,
 ) {
     Box(
@@ -228,13 +237,13 @@ private fun AboutHeader(
             .size(MarkBoxSize)
             .graphicsLayer {
                 val p = ((progress() - 0.35f) / 0.15f).coerceIn(0f, 1f)
-                clip = true
-                shape = RoundedCornerShape(24.dp)
                 alpha = 1f - p
                 scaleX = 1f - p * 0.05f
                 scaleY = 1f - p * 0.05f
             }
-            .background(Color.White),
+            // 白底 + 连续曲率圆角：走库的 `squircleSurface`，不再自己 clip + background。
+            // 官方 `AboutPage.kt` 的图标盒现在就是 `.squircleSurface(Color.White, cornerRadius = 24.dp)`。
+            .squircleSurface(Color.White, cornerRadius = 24.dp),
     ) {
         Image(
             painter = painterResource(R.drawable.ic_app_badge),
@@ -257,7 +266,7 @@ private fun AboutHeader(
                     Modifier.textureBlur(
                         backdrop = bgBackdrop,
                         // 与官方 `AboutPage.kt:273-282` 逐参一致：shape 16dp / 半径 100f。
-                        shape = RoundedCornerShape(16.dp),
+                        shape = titleShape,
                         blurRadius = BlurDefaults.MaxBlurRadius,
                         noiseCoefficient = BlurDefaults.NoiseCoefficient,
                         colors = logoColors,

@@ -1,8 +1,6 @@
 package com.ayang.giftoolkit.ui
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -11,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.lerp
+import top.yukonga.miuix.kmp.glass.GlassMotion
 import top.yukonga.miuix.kmp.theme.Colors
 import top.yukonga.miuix.kmp.theme.LocalContentColor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -61,7 +60,9 @@ fun AnimatedMiuixTheme(
             from = lerpColors(from, to, progress.value)
             to = target
             progress.snapTo(0f)
-            progress.animateTo(1f, tween(durationMillis = 320, easing = FastOutSlowInEasing))
+            // 过渡曲线走官方 `GlassMotion.default()`（0.95 阻尼 / 0.35s 响应），
+            // 不再自定 tween(320, FastOutSlowInEasing) —— 缓动与前几次主题动画一致。
+            progress.animateTo(1f, GlassMotion.default())
         }
     }
 

@@ -2,6 +2,35 @@
 
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)；`versionCode` 随版本递增。
 
+## 1.19 — 2026-12-27
+
+**升级**
+
+- Miuix 基线从 `02da3840`（`v0.9.5-rc04`）升到 `11f6898c`（`v0.9.5-rc06` + 48 个提交），73 个提交。
+  差异见 `docs/miuix-baseline-02da3840-to-11f6898c-diff.md`。
+- Gradle 9.9.3 → 9.9.4，`activity-compose` 1.13.0 → 1.13.1；Kotlin 2.5.0 / Compose Multiplatform
+  1.13.0 / AGP 9.5.3 不变。
+
+**调整（自造实现 / 字面量换成官方能力）**
+
+- 底栏胶囊按官方示例限宽：`GlassNavigationBar` 根节点是 `fillMaxWidth()`，补
+  `widthIn(max = GlassNavigationBarDefaults.maxWidth(itemCount))` 与 `capsuleMaxWidth`，
+  411dp 竖屏上不再把 3 个 tab 拉成 363dp 宽（现在 262dp 居中）。
+- 关于页图标盒改 `squircleSurface(Color.White, 24.dp)`、标题 `textureBlur` 的 `shape` 改
+  `rememberSquircleShape(GlassShape(16.dp))`（官方 `AboutPage` 同款，四角是连续曲率）。
+- 主操作按钮的进度填充动画改用 `GlassMotion.navContentFloat()`，主题逐色过渡改用
+  `GlassMotion.default()`，不再自定 `tween` 与缓动曲线。
+- 行内「清除」图标删掉自定的 19dp，吃 `Icon` 默认 24dp；卡片水平外边距 / 说明段落内边距分别改取
+  `GlassTopAppBarDefaults.HorizontalPadding` 与 `SmallTitleDefaults.InsideMargin`。
+- 底部系统安全区补上 `displayCutout`，与官方 `rememberNavigationBarBottomInset()` 三个来源一致。
+
+**说明**
+
+- 上游把浮动玻璃栏（底栏 / 操作栏）的底部留白改成按屏幕圆角推导
+  `max(系统底部嵌入, (R × 0.38).coerceIn(12.dp, 28.dp))`；`surfaceContainerHigh` 默认值微调。
+  本项目的通栏主操作条公式与 `pageColor()` / `cardColor()` 三层配色保持不变。
+- 功能、设置项、版式比例没有变化。
+
 ## 1.18 — 2026-12-03
 
 **升级**

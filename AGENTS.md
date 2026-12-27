@@ -151,11 +151,16 @@ adb shell am start -n com.ayang.giftoolkit/.MainActivity
    页面级浮层控件等）用 `rememberHorizontalSafeInsets()` 自己取。
    **底栏是例外**：`GlassNavigationBar` 的 `defaultWindowInsetsPadding` 默认为 true，
    它自己会吃掉 `displayCutout ∪ navigationBars` 的横向 padding，也会按
-   `max(navigationBars, captionBar)` 加底部留白（官方三档：≤16dp→20dp / ≥28dp→跟随 /
-   中间→12dp+安全区，并用 `animateDpAsState` 跟随 captionBar 进出场）。
+   `max(navigationBars, displayCutout, captionBar)` 与屏幕圆角推导的最小间距
+   `(R × 0.38).coerceIn(12.dp, 28.dp)` 取较大值作底部留白（v0.9.5-rc06 起；旧的三档取整已作废，
+   captionBar 进出场仍用 `animateDpAsState` 跟随）。
    所以 `PageNavigationBar` 只写 `padding(horizontal = 24.dp)`，**不要**再补横向安全区或底部
-   公式 —— 叠一层就是双重留白。`PrimaryActionBar` 不在库里，才继续用
-   `rememberSystemBottomInset()` + `max(24.dp, 安全区 + 8.dp)`。
+   公式 —— 叠一层就是双重留白。**底栏宽度也要按官方示例限住**：`GlassNavigationBar` 根节点是
+   `fillMaxWidth()`，要传 `capsuleMaxWidth = GlassNavigationBarDefaults.maxWidth(itemCount)`
+   并用 `Modifier.widthIn(max = 同一值)` 把布局盒收到同档，否则 411dp 竖屏上胶囊会拉到 363dp。
+   `PrimaryActionBar` 不在库里（通栏贴底操作条，不是浮动胶囊），才继续用
+   `rememberSystemBottomInset()`（= navigationBars / displayCutout / captionBar 三者取大）
+   + `max(24.dp, 安全区 + 8.dp)`。
 10. **图标只用库内置的可变符号图标（`MiuixIcons.Symbol`），不自绘、不分族。**
     v0.9.5-rc03 起上游删掉了 `miuix-glass-icons` 与 `miuix-icons`（extended 线框集）两个模块，
     统一成 `miuix-icons-symbol`：一套图形 + `150f..700f` 连续字重，用
@@ -165,7 +170,10 @@ adb shell am start -n com.ayang.giftoolkit/.MainActivity
     设置 / 关于 / 文件这类次级入口用 `SymbolWeights.Light`（250f）。
     尺寸只有 `IconSizes` 一个出处：`Row` 24（= 符号图标默认画布，官方
     `ArrowPreference(startAction=…)` 同值）/ `Action` 28（顶栏玻璃胶囊，官方
-    `GlassPage.kt:370` 同值）/ `Inline` 19（行内小动作）/ `Empty` 44 / `Media` 24（媒体区占位）。
+    `GlassPage.kt` 同值）/ `Empty` 44 / `Media` 24（媒体区占位）。
+    **行内小动作（如素材行「清除」）不另给尺寸**，吃 `Icon` 默认 24dp（`Icon.kt` 的
+    `DefaultIconSizeModifier`）—— 官方 `IconButton` 示例都不写 `Modifier.size(...)`；
+    旧的 `IconSizes.Inline = 19.dp` 已删除。
     **旧的 28dp 行首尺寸已作废**：那是给 Glass 族 28dp 画布用的，套到符号图标上会明显偏大。
     改名对照：`Glass.Folder*` → `Symbol.Folder`、`Glass.Settings*` → `Symbol.Settings`、
     `Glass.Album` → `Symbol.Album1`、`Glass.ImageOutline` → `Symbol.Image`、`Glass.Close` → `Symbol.Close1`。
@@ -195,7 +203,10 @@ adb shell am start -n com.ayang.giftoolkit/.MainActivity
       官方 `MainScreenBackHandler`（`AppContent.kt:910`）就是这么写的，不要加退出确认框。
     - **底栏的 insets 归组件自己**：`defaultWindowInsetsPadding` 默认 true 时
       `GlassNavigationBar` 同时处理 `displayCutout ∪ navigationBars` 横向 padding 与
-      `max(navigationBars, captionBar)` 底部留白。0.9.5-rc04 官方把示例里手写的
+      `max(系统底部嵌入, (R × 0.38).coerceIn(12.dp, 28.dp))` 底部留白（rc06 起）。
+      官方示例把底栏包在 `Box(fillMaxWidth + padding(horizontal = 24.dp), contentAlignment = BottomCenter)`
+      里，并给 `GlassNavigationBar` 传 `widthIn(max = GlassNavigationBarDefaults.maxWidth(itemCount))`
+      + `capsuleMaxWidth = …`（rc06 起；不限宽胶囊会铺满整行）。0.9.5-rc04 官方把示例里手写的
       `layout { offset(-bottom) }` + `defaultWindowInsetsPadding = false` 删了，本项目跟着删；
       调用点只剩 `padding(horizontal = 24.dp)`。
     - **多窗口下圆角裁剪置 0**：`NavDisplayEffects.cornerClipRadius` 取
@@ -352,25 +363,40 @@ adb shell am start -n com.ayang.giftoolkit/.MainActivity
 
 ## 构建环境的两个坑
 
-1. 基线是 Miuix **`02da3840`**（= `v0.9.5-rc04`，2026-12-03，`library: Remove repeated words from
-   symbol names`），相对上一轮 `e7c108ee`（`v0.9.5-rc01` + 10 个提交）走了 55 个提交；
-   逐项差异见 `docs/miuix-baseline-e7c108ee-to-02da3840-diff.md`。
-   更早的 `e7c108ee`（见 `docs/miuix-baseline-3c560868-to-e7c108ee-diff.md`）、
+1. 基线是 Miuix **`11f6898c`**（= `v0.9.5-rc06` + 48 个提交，2026-12-27，
+   `library: Add Boolean overload for Checkbox (#553)`），相对上一轮 `02da3840`（`v0.9.5-rc04`）
+   走了 73 个提交；逐项差异见 `docs/miuix-baseline-02da3840-to-11f6898c-diff.md`。
+   更早的 `02da3840`（见 `docs/miuix-baseline-e7c108ee-to-02da3840-diff.md`）、
+   `e7c108ee`（见 `docs/miuix-baseline-3c560868-to-e7c108ee-diff.md`）、
    `3c560868`（见 `docs/miuix-baseline-b00169ba-to-3c560868-diff.md`）、
    `b00169ba`、`3526cfe2`（= `v0.9.5-beta03`）、`f3829d3d`（见 `docs/os4-round12-audit.md`）、
    `3177a684`（见 `docs/miuix-baseline-3177a684-to-5ff41ba9-diff.md`），升级前定制面清单见
    `docs/upgrade-prep-customization-inventory.md`。
-   **本轮工具链三件套一起动**：Kotlin `2.4.21` → `2.5.0`、Compose Multiplatform
-   `1.13.0-rc01` → `1.13.0` 正式版、Gradle `9.9.2` → `9.9.3`（AGP 仍是 9.5.3）。
-   KGP / `org.jetbrains.kotlin.plugin.compose` / `org.jetbrains.compose` 以及
+   **本轮工具链只动了外围两件**：Gradle wrapper `9.9.3` → `9.9.4`、`activity-compose`
+   `1.13.0` → `1.13.1`（Kotlin 2.5.0 / Compose Multiplatform 1.13.0 / AGP 9.5.3 / compileSdk 37.2
+   不变）。KGP / `org.jetbrains.kotlin.plugin.compose` / `org.jetbrains.compose` 以及
    `compose.runtime|foundation|ui` 这几处版本号必须**一起改**，漏一处会在编译器插件阶段报
    "Compose compiler 与 runtime 版本不匹配"。
    升级前先看上游 `GlassTopAppBar` / `GlassNavigationBar` / `GlassBottomSheet` 的默认值有没有变 ——
    这几处我们**故意**不传参数、吃默认值，上游一改观感就跟着变。
-   `02da3840` 这一轮**默认值零变化**（四个组件的 Height / Radius / Overhang / Margin / Padding /
-   Size / Distance / Alpha / Blur / Width 常量逐项比对过），观感变化来自两处**用法**变化：
-   `GlassNavigationBar` 自己吃 insets（我们不再传 `defaultWindowInsetsPadding = false`）、
-   以及图标族换成 `miuix-icons-symbol`。
+   `11f6898c` 这一轮的观感变化集中在四处，都已在 `docs/audit-self-built-wheels.md` §16 对账：
+   - **底栏底部留白改由屏幕圆角推导**（`ac88df87` / `797f6c2e` / `d035bac1` / `5c732e11`）：
+     浮动胶囊取 `max(系统底部嵌入, (R × 0.38).coerceIn(12.dp, 28.dp))`；旧的
+     `≤16dp→20dp / ≥28dp→跟随 / 中间→12dp+安全区` 三档已作废，AGENTS 第 9/12 条已改。
+     同时官方 `GlassPage` 给 `GlassNavigationBar` 加了 `widthIn(max = maxWidth(itemCount))`
+     + `capsuleMaxWidth` —— 我们之前没限宽，411dp 竖屏上胶囊拉到 363dp，本轮补上。
+   - **平滑圆角统一**（`2e2ca714` / `496f81ae` / `b2c4c115`）：`GlassShape` 的 `smoothing(0..1)`
+     换成 `extension(1..2)`，`LocalSquircleEnabled` 现在同时作用于 Miuix 组件与玻璃表面；
+     官方 `AboutPage` 的图标盒改用 `squircleSurface(White, 24.dp)`、标题 `textureBlur` 形状改用
+     `rememberSquircleShape(GlassShape(16.dp))`，本项目 `AboutScreen` 同步（删掉 `RoundedCornerShape`）。
+   - **`surfaceContainerHigh` 默认值变化**（`801c18a5`）：浅色 `#E8E8E8` → `#F0F0F0`、深色
+     `#242424` → `#292929`，用于玻璃上的按钮底/搜索条；`GlassDialogDefaults.containerColor`
+     改用 `surfaceContainer`。我们的 `cardColor()` / `pageColor()` / `pageBaseColor()` 含义未变
+     （`surfaceContainerHigh` 仍是抬升档，不是"比卡片更凹"的档，`pageColor()` 继续保留）。
+   - **新增 `GlassActionBar`**（`b149b24b`）：底栏槽位里的浮动玻璃操作胶囊（图标+标签），
+     与我们通栏的 `PrimaryActionBar`（带进度填充的主按钮）语义不同，不替换。
+   `GlassTopAppBar` 新增 `material` / `fill` / `stroke` / `buttonShadow` 形参，默认即
+   `GlassTopAppBarDefaults.buttonMaterial()` 等官方材质（`dynamicGlassMaterial`），我们照旧吃默认。
    历史上踩过的默认值漂移（`e7c108ee`）：`BandOverhang` 36dp → 10dp、`ProgressiveBlurRadius`
    80dp → 32dp、渐进曲线改线性；`GlassBottomSheet` 的 `progressiveBlur` 默认变 false。
    底栏高度不再由我们复刻库内的 `floatingMargin` 公式（那条镜像已随 1.16 的

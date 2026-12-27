@@ -430,3 +430,63 @@
   关玻璃档。无 FATAL、无 libhwui 栈溢出、无黑带花屏。
 - 与 1.17 截图逐页对照：图标形状一致（符号集是原 Glass 族同一批图形），行首图标 28 → 24dp 后
   与文字的间距更贴近官方示例，未出现"图标变小"的观感问题。
+
+## 16. 补记：`11f6898c` 轮（1.19，2026-12-27，v0.9.5-rc06 + 48 个提交）
+
+口径不变：只认 MIUIX 官方源码 / 官方 example（`.. /miuix` 的 `example/shared`）。
+本轮先升基线（73 个提交，差异见 `docs/miuix-baseline-02da3840-to-11f6898c-diff.md`），
+再按用户点名的 7 个维度把全部 36 个 `.kt` 重新过一遍。**新修 8 处**，其中 4 处是
+上游这一轮改了规则 / 补了官方能力（旧写法从"合规"变成"轮子"），4 处是
+token 与默认值的对齐。
+
+### 16.1 本轮新修
+
+| # | 位置 | 修前 | 修后 | 判据 / 维度 |
+| --- | --- | --- | --- | --- |
+| W21 ⭐ | `App.kt` `PageNavigationBar` | `Column(fillMaxWidth + padding(24))` 直接包 `GlassNavigationBar`，不传宽度上限 → 411dp 竖屏上胶囊拉到 363dp | 改官方 `GlassPage.kt` 结构：`Box(fillMaxWidth + padding(horizontal = 24.dp), contentAlignment = BottomCenter)` + `widthIn(max = GlassNavigationBarDefaults.maxWidth(items.size))` + `capsuleMaxWidth = 同值` → 3 项 262dp 居中 | rc06 官方示例；尺寸与间距 |
+| W22 ⭐ | `screens/AboutScreen.kt` 图标盒 | `graphicsLayer { clip = true; shape = RoundedCornerShape(24.dp) }` + `background(Color.White)` | `squircleSurface(Color.White, cornerRadius = 24.dp)`（官方 `AboutPage.kt` 同款） | `fb53914e` / `2e2ca714`；圆角与形状 |
+| W23 ⭐ | `screens/AboutScreen.kt` 标题 `textureBlur` | `shape = RoundedCornerShape(16.dp)` | `rememberSquircleShape(remember { GlassShape(16.dp) })`（等价官方 `rememberSurfaceShape(16.dp)`） | `2e2ca714`；圆角与形状 |
+| W24 ⭐ | `ui/Widgets.kt` `ActionButton` 进度填充 | `animateFloatAsState(tween(durationMillis = 300))` | `GlassMotion.navContentFloat()`（库内"按数值过渡"的 150ms 标准曲线，无过冲） | `GlassMotion.kt`；动效与交互反馈 |
+| W25 | `ui/AnimatedTheme.kt` 主题逐色过渡 | `tween(320, FastOutSlowInEasing)` | `GlassMotion.default()`（0.95 阻尼 / 0.35s 响应） | `GlassMotion.kt`；动效与交互反馈 |
+| W26 | `ui/Widgets.kt` `IconSizes.Inline = 19.dp` + `ToolScreen.kt` 清除按钮 | 行内清除图标自定 19dp | 删常量，图标吃 `Icon` 默认 24dp（`DefaultIconSizeModifier`）、补 `tint = onBackground` | 官方 `IconButton` 示例均不写 `size`；尺寸与间距 |
+| W27 | `ui/Widgets.kt` `GroupCard` / `NoteText` | 字面量 `12.dp` / `28.dp, 8.dp` | `GlassTopAppBarDefaults.HorizontalPadding`（12dp）/ `SmallTitleDefaults.InsideMargin`（28,8） | 官方同名 token；尺寸与间距 |
+| W28 | `ui/SystemInsets.kt` `rememberSystemBottomInset` | `max(navigationBars, captionBar)` | 补 `displayCutout` 底部，三个来源与官方 `rememberNavigationBarBottomInset()` 一致 | `ac88df87` / `NavigationBarInsets.kt`；尺寸与间距 |
+
+### 16.2 七维度扫描结论（当前基线）
+
+| 维度 | 结论 | 备注 |
+| --- | --- | --- |
+| 组件结构与布局 | 页面骨架 `Os4ListPage`（Scaffold + 顶栏兄弟于录制层 + LazyColumn + 官方 `VerticalScrollBar` / `LocalBringIntoViewSpec`）是合规组合；行、卡、下拉、弹层、底栏/Rail 全部官方组件；`PrimaryActionBar` 是库无对应能力的通栏进度按钮 | 官方新 `GlassActionBar` 是图标+标签的浮动操作胶囊，语义不同，不替换 |
+| 尺寸与间距 | 本轮修 W21/W26/W27/W28；`ProgressButton` / `InfiniteProgressIndicator` / `GroupCard insideMargin` / `DropdownRow` / `SwitchRow` / `SliderRow` 都吃 `ButtonDefaults` / `ProgressIndicatorDefaults` / `CardDefaults` / `BasicComponentDefaults` | `PrimaryActionBar` 底部 `max(24.dp, 安全区 + 8.dp)` 是通栏条自有公式（库无通栏条），注释已改 |
+| 圆角与形状 | 组件轮廓全部 `squircleSurface` / 官方 `GlassShape`；本轮把关于页图标盒与 `textureBlur` 形状从 `RoundedCornerShape` 换成平滑圆角（W22/W23）；对话框 / 底部弹层 / 下拉默认 `GlassShape`，调用点不传 `shape` | `LocalSquircleEnabled` 默认 true，库内组件与我们的 `squircleSurface` 一起跟随 |
+| 字阶与排版 | 全部 `MiuixTheme.textStyles.*`（`body1` / `body2` / `footnote1` / `button`）；仅关于页 35sp 粗体标题与官方 `AboutPage` 一致保留 | 无裸 `fontSize` 残留 |
+| 色彩与材质 | `pageBaseColor()`（surface）/ `cardColor()`（surfaceContainer + AMOLED）/ `pageColor()`（模型推导的凹档）三层；`surfaceContainerHigh` 本轮改值但仍是控件底，不动；玻璃材质全部走官方 `GlassMaterial` / `GlassStyle`（`GlassTopAppBar` / `GlassNavigationBar` / `GlassRail` / `GlassDialog` / `GlassBottomSheet` / `GlassCard` / `GlassDropdownPreference`） | `AnimatedTheme` 的 `LocalContentColor` 补丁仍需要（`MiuixTheme(colors=)` 不提供它） |
+| 动效与交互反馈 | 页面转场只映射 `NavTransitions` 预设；Pager 用 `springAnimateToPage` + `PagerNavigationSpringSpec`；本轮把两处自定 `tween` 换成 `GlassMotion`（W24/W25）；按压/选中态全部由官方组件默认（`MiuixIndication` / `GlassMotion.navContent` / 按压 alpha） | `BgEffect` 的 `spring(0.9, 35)` 与官方 example 逐字相同（example 本轮未改） |
+| 状态与可访问性 | `ProgressButton` 有 `semantics { role = Button }` + `clickable(enabled)`；IconButton 清除 / 返回 / 预览图都有 `contentDescription`；`GlassNavigationBar` / `GlassDropdownPreference` / `SwitchPreference` / `SliderPreference` 的选中、禁用、触觉由官方组件内部处理；Pager 的左右翻页语义动作由 `pagerGestureOverride` 在 rc06 里恢复 | 无需自补 `semantics` |
+
+### 16.3 复核后仍然保留
+
+- `ui/ProgressButton.kt`：库仍无"进度按钮"；容器 `squircleSurface` + `ButtonDefaults` 常量，进度填充
+  `drawWithContent` 画在 shape 内（会被 `squircleSurface` 遮罩裁圆角）。
+- `ui/AnimatedTheme.kt`：`MiuixTheme(colors = …)` 重载仍不提供 `LocalContentColor` / `LocalColorSchemeMode`，
+  逐色插值与 `lerpColors` 只能留着；`Colors` 仍是 53 个字段。
+- `ui/PageChrome.kt` 的 `Os4ListPage` / `pageContentPadding`：官方 `GlassPage` / `AppPageInsets` 是
+  example 级、不可 import，且两级契约（`LocalPageBottomInset` / `LocalRailInset`）语义不同。
+- `ui/CombinedBackdrop.kt`、`ui/bg/*`：官方 example 本轮零改动（移植件）。
+- `ui/Adaptive.kt` 阈值 840/600/1.2/1200 与 `isInMultiWindowMode()`：上游 `AdaptiveUtils.kt` 本轮未改。
+- `ui/Widgets.kt` 的 `pageColor()`：官方颜色角色仍全是抬升序列，没有"比卡片更凹"的档位。
+- `screens/AboutScreen.kt` 图标主体 88dp（`ic_app_badge` 是本项目自己的 72dp 可视区资源）；
+  官方新 `AboutPage` 容器也是 88dp，只是里面图标 74dp。容器/圆角已对齐，主体尺寸按资源语义保留。
+- `ui/Widgets.kt` `DropdownRow` 继续用 `items: List<String>` 重载：官方文档的基本用法仍是它；
+  rc06 新增的 `DropdownEntry` 重载是给单项回调 / 副标题 / 图标的场景用的。
+- `screens/LibraryScreen.kt` 删除确认框与官方新 `component/GlassDialogDemo.kt` 同款
+  （`Row(spacedBy(12.dp))` + `GlassDialogButton(weight(1f))` + `textStyles.button`），无需改。
+
+### 16.4 验证
+
+- `:assembleDebug` 与 `:assembleRelease` 通过（Gradle 9.9.4 / activity-compose 1.13.1）。
+- Android 16 模拟器（1080×2400 @ 420dpi，`-gpu host`）：
+  - 升级后未改造前：首页底栏胶囊 363dp 铺满（W21 的现象）。
+  - 改造后：底栏胶囊 262dp 居中；设置 / 主题（玻璃下拉打开正常、有材质）/ 关于（squircle 图标盒 +
+    模糊标题 + 玻璃卡）/ 工具页（预览舞台 + 滑块 + 禁用主按钮）/ 深色切换（逐色过渡生效）逐页截图正常。
+  - logcat 无 FATAL、无 libhwui 栈溢出。

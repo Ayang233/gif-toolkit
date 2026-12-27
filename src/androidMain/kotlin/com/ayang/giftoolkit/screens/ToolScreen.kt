@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -48,7 +47,6 @@ import com.ayang.giftoolkit.task.runTask
 import com.ayang.giftoolkit.ui.DropdownRow
 import com.ayang.giftoolkit.ui.GroupCard
 import com.ayang.giftoolkit.ui.GroupHeader
-import com.ayang.giftoolkit.ui.IconSizes
 import com.ayang.giftoolkit.ui.NoteText
 import com.ayang.giftoolkit.ui.Os4ListPage
 import com.ayang.giftoolkit.ui.PreviewStage
@@ -171,7 +169,9 @@ fun ToolScreen(
                                 Icon(
                                     painter = rememberSymbolPainter(MiuixIcons.Symbol.Clear, weight = SymbolWeights.Light),
                                     contentDescription = "清除",
-                                    modifier = Modifier.size(IconSizes.Inline),
+                                    // 尺寸吃 `Icon` 默认（符号图标 24dp 画布，`Icon.kt` 的
+                                    // `DefaultIconSizeModifier`），官方 IconButton 示例都不另给 size。
+                                    tint = MiuixTheme.colorScheme.onBackground,
                                 )
                             }
                         }
