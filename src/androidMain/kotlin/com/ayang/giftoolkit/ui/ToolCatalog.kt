@@ -1,7 +1,7 @@
 package com.ayang.giftoolkit.ui
 
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.Album1
+import top.yukonga.miuix.kmp.icon.symbol.SmartAlbum
 import top.yukonga.miuix.kmp.icon.symbol.Compress
 import top.yukonga.miuix.kmp.icon.symbol.ConvertFile
 import top.yukonga.miuix.kmp.icon.symbol.ConvertToGif
@@ -49,7 +49,7 @@ enum class Tool(
         get() = when (this) {
             VIDEO_TO_GIF -> MiuixIcons.Symbol.ConvertToGif
             MVIMG_TO_GIF -> MiuixIcons.Symbol.MotionPhoto
-            IMAGES_TO_GIF -> MiuixIcons.Symbol.Album1
+            IMAGES_TO_GIF -> MiuixIcons.Symbol.SmartAlbum
             GIF_EDIT -> MiuixIcons.Symbol.Edit
             GIF_COMPRESS -> MiuixIcons.Symbol.Compress
             GIF_CONNECT -> MiuixIcons.Symbol.Merge

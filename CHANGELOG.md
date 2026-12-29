@@ -2,6 +2,32 @@
 
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)；`versionCode` 随版本递增。
 
+## 1.20 — 2026-12-29
+
+**升级**
+
+- Miuix 基线从 `11f6898c`（`v0.9.5-rc06` + 48）升到 `2cbbe810`（`v0.9.5-rc07` + 4），26 个提交。
+  差异见 `docs/miuix-baseline-11f6898c-to-2cbbe810-diff.md`，七维度扫描见 `docs/os4-round13-audit.md`。
+- 工具链零变化（AGP 9.5.3 / Kotlin 2.5.0 / Compose Multiplatform 1.13.0 / Gradle 9.9.4 /
+  compileSdk 37.2）。
+
+**调整（对齐最新基线 / 官方组件）**
+
+- 符号图标改名 `Album1` → `SmartAlbum`（上游 `45e8c6bc` 归一化，同一图形）。
+- 底栏 / 侧栏的目的地图标改为填充形态 `FolderFill` / `SettingsFill`，与官方示例和
+  miuix-skills 图标规范一致。
+- `ProgressButton` 对齐官方 `Button` 结构：内容色经 `LocalContentColor` 下发、补 `minWidth`
+  参数、最小尺寸与内边距用 `remember` 缓存。
+- 关于页顶栏标题改用官方 `animateFloatAsState(tween(200))`（进度 0.45 阈值），不再线性插值；
+  版本号补上官方同款的 0.95 收起缩放。
+
+**说明**
+
+- 新基线新增 `TextFieldPreference`（单行），本项目的字幕输入是多行 `TextField`，不替换。
+- `GlassBottomSheet` 静止头部上下文 / scrim 取 `surfaceContainer`、玻璃与 squircle 缓存优化、
+  导航中断物理与弹层退场触摸修复均自动生效，调用点无需改动。
+- 功能、设置项、版式比例没有变化。
+
 ## 1.19 — 2026-12-27
 
 **升级**

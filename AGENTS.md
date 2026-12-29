@@ -363,42 +363,40 @@ adb shell am start -n com.ayang.giftoolkit/.MainActivity
 
 ## 构建环境的两个坑
 
-1. 基线是 Miuix **`11f6898c`**（= `v0.9.5-rc06` + 48 个提交，2026-12-27，
-   `library: Add Boolean overload for Checkbox (#553)`），相对上一轮 `02da3840`（`v0.9.5-rc04`）
-   走了 73 个提交；逐项差异见 `docs/miuix-baseline-02da3840-to-11f6898c-diff.md`。
-   更早的 `02da3840`（见 `docs/miuix-baseline-e7c108ee-to-02da3840-diff.md`）、
+1. 基线是 Miuix **`2cbbe810`**（= `v0.9.5-rc07` + 4 个提交，2026-12-29，
+   `library(icons): Add Font variable symbol (#561)`），相对上一轮 `11f6898c`（`v0.9.5-rc06` + 48）
+   走了 26 个提交；逐项差异见 `docs/miuix-baseline-11f6898c-to-2cbbe810-diff.md`。
+   更早的 `11f6898c`（见 `docs/miuix-baseline-02da3840-to-11f6898c-diff.md`）、
+   `02da3840`（见 `docs/miuix-baseline-e7c108ee-to-02da3840-diff.md`）、
    `e7c108ee`（见 `docs/miuix-baseline-3c560868-to-e7c108ee-diff.md`）、
    `3c560868`（见 `docs/miuix-baseline-b00169ba-to-3c560868-diff.md`）、
    `b00169ba`、`3526cfe2`（= `v0.9.5-beta03`）、`f3829d3d`（见 `docs/os4-round12-audit.md`）、
    `3177a684`（见 `docs/miuix-baseline-3177a684-to-5ff41ba9-diff.md`），升级前定制面清单见
    `docs/upgrade-prep-customization-inventory.md`。
-   **本轮工具链只动了外围两件**：Gradle wrapper `9.9.3` → `9.9.4`、`activity-compose`
-   `1.13.0` → `1.13.1`（Kotlin 2.5.0 / Compose Multiplatform 1.13.0 / AGP 9.5.3 / compileSdk 37.2
-   不变）。KGP / `org.jetbrains.kotlin.plugin.compose` / `org.jetbrains.compose` 以及
-   `compose.runtime|foundation|ui` 这几处版本号必须**一起改**，漏一处会在编译器插件阶段报
-   "Compose compiler 与 runtime 版本不匹配"。
+   **`2cbbe810` 这一轮工具链零变化**（AGP 9.5.3 / Kotlin 2.5.0 / Compose Multiplatform 1.13.0 /
+   compileSdk 37.2 / Gradle 9.9.4 全部不变）。KGP / `org.jetbrains.kotlin.plugin.compose` /
+   `org.jetbrains.compose` 以及 `compose.runtime|foundation|ui` 这几处版本号必须**一起改**，
+   漏一处会在编译器插件阶段报 "Compose compiler 与 runtime 版本不匹配"。
    升级前先看上游 `GlassTopAppBar` / `GlassNavigationBar` / `GlassBottomSheet` 的默认值有没有变 ——
    这几处我们**故意**不传参数、吃默认值，上游一改观感就跟着变。
-   `11f6898c` 这一轮的观感变化集中在四处，都已在 `docs/audit-self-built-wheels.md` §16 对账：
-   - **底栏底部留白改由屏幕圆角推导**（`ac88df87` / `797f6c2e` / `d035bac1` / `5c732e11`）：
-     浮动胶囊取 `max(系统底部嵌入, (R × 0.38).coerceIn(12.dp, 28.dp))`；旧的
-     `≤16dp→20dp / ≥28dp→跟随 / 中间→12dp+安全区` 三档已作废，AGENTS 第 9/12 条已改。
-     同时官方 `GlassPage` 给 `GlassNavigationBar` 加了 `widthIn(max = maxWidth(itemCount))`
-     + `capsuleMaxWidth` —— 我们之前没限宽，411dp 竖屏上胶囊拉到 363dp，本轮补上。
-   - **平滑圆角统一**（`2e2ca714` / `496f81ae` / `b2c4c115`）：`GlassShape` 的 `smoothing(0..1)`
-     换成 `extension(1..2)`，`LocalSquircleEnabled` 现在同时作用于 Miuix 组件与玻璃表面；
-     官方 `AboutPage` 的图标盒改用 `squircleSurface(White, 24.dp)`、标题 `textureBlur` 形状改用
-     `rememberSquircleShape(GlassShape(16.dp))`，本项目 `AboutScreen` 同步（删掉 `RoundedCornerShape`）。
-   - **`surfaceContainerHigh` 默认值变化**（`801c18a5`）：浅色 `#E8E8E8` → `#F0F0F0`、深色
-     `#242424` → `#292929`，用于玻璃上的按钮底/搜索条；`GlassDialogDefaults.containerColor`
-     改用 `surfaceContainer`。我们的 `cardColor()` / `pageColor()` / `pageBaseColor()` 含义未变
-     （`surfaceContainerHigh` 仍是抬升档，不是"比卡片更凹"的档，`pageColor()` 继续保留）。
-   - **新增 `GlassActionBar`**（`b149b24b`）：底栏槽位里的浮动玻璃操作胶囊（图标+标签），
-     与我们通栏的 `PrimaryActionBar`（带进度填充的主按钮）语义不同，不替换。
-   `GlassTopAppBar` 新增 `material` / `fill` / `stroke` / `buttonShadow` 形参，默认即
-   `GlassTopAppBarDefaults.buttonMaterial()` 等官方材质（`dynamicGlassMaterial`），我们照旧吃默认。
-   历史上踩过的默认值漂移（`e7c108ee`）：`BandOverhang` 36dp → 10dp、`ProgressiveBlurRadius`
-   80dp → 32dp、渐进曲线改线性；`GlassBottomSheet` 的 `progressiveBlur` 默认变 false。
+   `2cbbe810` 这一轮的观感/API 变化都已在 `docs/os4-round13-audit.md` 对账：
+   - **符号图标名称归一化**（`45e8c6bc`）：`Album1` → `SmartAlbum`、`Album2` → `Album`、`Close1` → `Close` 等。
+     本项目只命中 `ToolCatalog.kt` 的 `Album1`，已改为 `SmartAlbum`（同一图形）；其余用到的符号名未变。
+   - **新增 `TextFieldPreference`**（`bc8c16f1`）：单行「标题 + 右对齐输入」偏好行。本项目的字幕输入是
+     多行 `TextField`（GIF 字幕按行绘制），不适用，继续用官方 `TextField` + 独立卡片摆法。
+   - **`GlassBottomSheet` 静止头部上下文**（`fafcda2e` / `bd59d5be`）：`progressiveBlur = false` 时
+     头部 `GlassIconButton` 不再显示玻璃材质；progress scrim 改取 `surfaceContainer`。本项目面板
+     没有头部动作按钮，照旧吃默认，无改动。
+   - **玻璃 / 模糊 / squircle 性能优化**（`abf5e6d5`、`7dd643f7`、`4e515834`、`9d4a4042`、`4129aef7`、
+     `4297de6d`、`b6fe0599`、`3552609e`、`332b4480`、`b461048b`、`c169fe86`、`b4d4fc0a`、`fefae382`、
+     `3072499a`）：API 未变；`GlassTopAppBarDefaults.ProgressiveBlurRadius` 32dp → 20dp、新增
+     `ProgressiveBlurOverhang = 18dp`。调用方没有写死这两个值。
+   - **导航中断吸附与弹层退场触摸**（`0897f512` / `73b8e854`）：修复类提交，调用点无需改动。
+   - **`NumberPicker` 拖动/惯性释放发出数值变化**（`c27bc93b`）：本项目未使用。
+   - `GlassTopAppBar` / `GlassNavigationBar` / `GlassBottomSheet` 的 `material` / `fill` / `stroke` /
+     `buttonShadow` 等官方默认材质照旧不传。
+   历史上踩过的默认值漂移（`e7c108ee` / `b461048b`）：`BandOverhang` 36dp → 10dp、`ProgressiveBlurRadius`
+   80dp → 32dp → 20dp、渐进曲线改线性；`GlassBottomSheet` 的 `progressiveBlur` 默认变 false。
    底栏高度不再由我们复刻库内的 `floatingMargin` 公式（那条镜像已随 1.16 的
    `Scaffold.bottomBar` 结构删除，rc04 又删掉了手写 bottom inset）；
    若将来又要在槽位外画导航，先想清楚这条公式怎么来。

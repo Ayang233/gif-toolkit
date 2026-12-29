@@ -291,6 +291,9 @@ private fun AboutHeader(
             .graphicsLayer {
                 val p = ((progress() - 0.05f) / 0.15f).coerceIn(0f, 1f)
                 alpha = 1f - p
+                // 官方 `AboutPage.kt:296-300` 版本号与标题/图标同款缩到 0.95，三块一起收起。
+                scaleX = 1f - p * 0.05f
+                scaleY = 1f - p * 0.05f
             },
         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
         // 字号走官方的排版档位（`body2` = 14sp），不再写裸 `fontSize = 14.sp`：

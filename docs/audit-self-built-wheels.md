@@ -1,5 +1,8 @@
 # GifHelper「自造轮子」审计（基线 Miuix 5ff41ba9）
 
+> 本文是 5ff41ba9 时期的历史审计，保留作决策记录。最新一轮（基线 `2cbbe810`）的七维度扫描见
+> `docs/os4-round13-audit.md`。
+
 - **性质**：只读审计。除本文件外未改动任何文件。
 - **审计对象**：`src/androidMain/kotlin/com/ayang/giftoolkit` 下全部 **36 个 `.kt`**，逐文件过一遍（清单见 §10）。
 - **上游**：`../miuix`，detached HEAD `5ff41ba9`（含本地补丁 `build-logic/.../BuildConfig.kt`，未触碰）。

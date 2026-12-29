@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.NonRestartableComposable
 import androidx.compose.runtime.remember
@@ -37,6 +38,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.squircle.squircleSurface
+import top.yukonga.miuix.kmp.theme.LocalContentColor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -63,6 +65,7 @@ fun ProgressButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     cornerRadius: Dp = ButtonDefaults.CornerRadius,
+    minWidth: Dp = ButtonDefaults.MinWidth,
     // 尺寸全部取官方 `ButtonDefaults`：MIUIX 里没有"进度按钮"，但容器与尺寸本来就该跟
     // 普通按钮一致（MinHeight 40dp / InsideMargin 16×13），否则一页里两种高度的按钮并排出现。
     minHeight: Dp = ButtonDefaults.MinHeight,
@@ -78,36 +81,44 @@ fun ProgressButton(
     val contentColor = if (enabled) colors.contentColor else colors.disabledContentColor
     @Suppress("NAME_SHADOWING")
     val interactionSource = interactionSource ?: remember { MutableInteractionSource() }
+    // 与官方 `Button.kt` 同构：最小尺寸 + 内边距用 remember 包住，内容色经 `LocalContentColor`
+    // 下发。进度填充仍然走 `drawWithContent`，所以它和官方 Button 只差这一层绘制。
+    val rowModifier = remember(minWidth, minHeight, insideMargin) {
+        Modifier
+            .defaultMinSize(minWidth = minWidth, minHeight = minHeight)
+            .padding(insideMargin)
+    }
 
-    Box(
-        modifier = modifier
-            .semantics { role = Role.Button }
-            .squircleSurface(color = trackColor, cornerRadius = cornerRadius)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = indication,
-                enabled = enabled,
-                onClick = onClick,
-            ),
-        propagateMinConstraints = true,
-    ) {
-        Row(
-            modifier = Modifier
-                .defaultMinSize(minWidth = ButtonDefaults.MinWidth, minHeight = minHeight)
-                .drawWithContent {
-                    if (progressCoerced > 0f) {
-                        drawRect(
-                            color = progressColor,
-                            size = Size(width = size.width * progressCoerced, height = size.height),
-                        )
+    CompositionLocalProvider(LocalContentColor provides contentColor) {
+        Box(
+            modifier = modifier
+                .semantics { role = Role.Button }
+                .squircleSurface(color = trackColor, cornerRadius = cornerRadius)
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = indication,
+                    enabled = enabled,
+                    onClick = onClick,
+                ),
+            propagateMinConstraints = true,
+        ) {
+            Row(
+                modifier = Modifier
+                    .drawWithContent {
+                        if (progressCoerced > 0f) {
+                            drawRect(
+                                color = progressColor,
+                                size = Size(width = size.width * progressCoerced, height = size.height),
+                            )
+                        }
+                        drawContent()
                     }
-                    drawContent()
-                }
-                .padding(insideMargin),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-            content = content,
-        )
+                    .then(rowModifier),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+                content = content,
+            )
+        }
     }
 }
 

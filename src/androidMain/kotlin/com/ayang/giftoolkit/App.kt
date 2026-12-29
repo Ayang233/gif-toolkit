@@ -69,8 +69,8 @@ import top.yukonga.miuix.kmp.glass.GlassNavigationRailDefaults
 import top.yukonga.miuix.kmp.glass.rememberGlassNavigationRailState
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.All
-import top.yukonga.miuix.kmp.icon.symbol.Folder
-import top.yukonga.miuix.kmp.icon.symbol.Settings
+import top.yukonga.miuix.kmp.icon.symbol.FolderFill
+import top.yukonga.miuix.kmp.icon.symbol.SettingsFill
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.nav.core.NavBackStack
 import top.yukonga.miuix.kmp.nav.core.NavDisplay
@@ -423,12 +423,15 @@ private val navItems = listOf(
         contentDescription = "工具",
     ),
     GlassNavigationItem(
-        icon = MiuixIcons.Symbol.Folder.toImageVector(),
+        // 底栏 / 侧栏是「目的地」入口：按 miuix-skills 的图标规范优先用填充形态
+        // （官方 example `AppContent.kt:214-218` 的底栏也是 HomeFill / SettingsFill）。
+        // `All` 是四宫格，本身已是实心块，符号集里没有对应的 Fill 变体。
+        icon = MiuixIcons.Symbol.FolderFill.toImageVector(),
         label = "作品",
         contentDescription = "作品",
     ),
     GlassNavigationItem(
-        icon = MiuixIcons.Symbol.Settings.toImageVector(),
+        icon = MiuixIcons.Symbol.SettingsFill.toImageVector(),
         label = "设置",
         contentDescription = "设置",
     ),

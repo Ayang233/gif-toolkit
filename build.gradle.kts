@@ -3,9 +3,9 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 plugins {
     // AGP 必须与 ../miuix 的 gradle/libs.versions.toml 完全同版本：composite build 里
     // 两个独立构建共用一个 AGP，不一致时在依赖解析期报 "Using multiple versions ..."。
-    // v0.9.5-rc06 + 48（11f6898c）上游仍是 9.5.3，这里保持。
+    // v0.9.5-rc07 + 4（2cbbe810）上游仍是 9.5.3，这里保持。
     id("com.android.application") version "9.5.3"
-    // 上游 Kotlin 2.5.0、Compose Multiplatform 1.13.0 正式版（11f6898c 未变）。
+    // 上游 Kotlin 2.5.0、Compose Multiplatform 1.13.0 正式版（2cbbe810 未变）。
     // KGP、compose 插件、compose runtime/foundation/ui 三者必须同版本，否则
     // composite build 会在编译器插件阶段报 "Compose compiler 版本与 runtime 不匹配"。
     id("org.jetbrains.kotlin.multiplatform") version "2.5.0"
@@ -61,7 +61,7 @@ android {
     namespace = "com.ayang.giftoolkit"
     // Miuix 0.9.5-beta01 起把自身编译目标提到 SDK 37.2，
     // 下游必须同档编译，否则 AGP 在配置期直接拒绝（"requires compile against 37.2 or later"）。
-    // 基线跟到 11f6898c（v0.9.5-rc06 + 48 个提交）后上游 BuildConfig 仍是 37 / minor 2。
+    // 基线跟到 2cbbe810（v0.9.5-rc07 + 4 个提交）后上游 BuildConfig 仍是 37 / minor 2。
     // 这里只影响编译期可用 API，targetSdk 仍是 36，不改运行时行为。
     compileSdk {
         version = release(37) {
@@ -74,8 +74,8 @@ android {
         // 33：miuix-blur 的下限，也是 OS4 玻璃（RuntimeShader）能正常工作且不降级的起点
         minSdk = 33
         targetSdk = 36
-        versionCode = 21
-        versionName = "1.19"
+        versionCode = 22
+        versionName = "1.20"
     }
 
     buildTypes {

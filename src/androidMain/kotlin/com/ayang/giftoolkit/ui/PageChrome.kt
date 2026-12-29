@@ -2,6 +2,8 @@ package com.ayang.giftoolkit.ui
 
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -232,6 +234,17 @@ fun Os4ListPage(
         }
     }
     val collapsed by remember { computedStateOf { headerProgress() == 1f } }
+    // 关于页的顶栏标题显隐：照官方 `AboutPage.kt:135-140`，头部收起进度过 0.45 后
+    // 用 200ms tween 淡入，而不是跟着滚动线性插值。`showLargeTitle` 是布尔状态，
+    // 滚动时只在阈值处失效一次，不会每帧重组整页。
+    val showLargeTitle by remember {
+        computedStateOf { largeHeader != null && headerProgress() >= 0.45f }
+    }
+    val largeTitleAlpha by animateFloatAsState(
+        targetValue = if (showLargeTitle) 1f else 0f,
+        animationSpec = tween(durationMillis = 200),
+        label = "largeHeaderTitleAlpha",
+    )
 
     val topBar: @Composable () -> Unit = {
         PageTopBar(
@@ -244,9 +257,9 @@ fun Os4ListPage(
             // 宽屏顶栏没有大标题这一档（官方 AdaptiveTopAppBar 同款判断）
             expandable = largeHeader == null && !LocalWideLayout.current,
             actions = actions,
-            // 有自定义头部时，标题透明度跟着头部收起进度走（参考项目同款）
+            // 有自定义头部时，标题按官方 About 页的阈值 + 200ms 淡入显隐（见上）
             titleAlpha = if (largeHeader != null) {
-                { ((headerProgress() - 0.35f) / 0.65f).coerceIn(0f, 1f) }
+                { largeTitleAlpha }
             } else {
                 null
             },
