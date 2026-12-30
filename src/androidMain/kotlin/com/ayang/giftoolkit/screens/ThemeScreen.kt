@@ -70,6 +70,15 @@ fun ThemeScreen(
         item { GroupHeader("界面") }
         item {
             GroupCard {
+                // 超圆角与玻璃分两个开关：官方 `ThemeSettingsPage` 与 miuix-skills `theme.md`
+                // 都要求两者独立保存（关掉模糊不等于关掉 squircle）。这里只做一次布尔下发，
+                // 圆角路径由库的 `LocalSquircleEnabled` 统一解析，调用点没有第二套圆角定义。
+                SwitchRow(
+                    title = "平滑圆角",
+                    summary = "卡片与弹层使用连续曲率圆角",
+                    checked = app.squircleEnabled,
+                    onChange = { app.squircleEnabled = it },
+                )
                 // 只有一个开关：顶栏与底栏采样背景做模糊，关掉就是不透明胶囊 + 渐变遮罩。
                 // 曾经试过三档、甚至按组件分三组，都不如一个开关 ——
                 // 中间档属于库的渲染路径，不该让用户去理解。

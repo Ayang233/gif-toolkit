@@ -77,6 +77,7 @@ import top.yukonga.miuix.kmp.nav.core.NavDisplay
 import top.yukonga.miuix.kmp.nav.core.NavDisplayEffects
 import top.yukonga.miuix.kmp.nav.core.navBackStackOf
 import top.yukonga.miuix.kmp.nav.core.rememberNavSystemCornerRadius
+import top.yukonga.miuix.kmp.squircle.LocalSquircleEnabled
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeController
@@ -161,6 +162,10 @@ private fun GifAppContent() {
 
     CompositionLocalProvider(
         LocalGlassEnabled provides glassEnabled,
+        // 超圆角开关独立于玻璃开关：miuix-skills `theme.md` 要求「Store blur and smooth
+        // corners separately」，并在每个 Compose 根部下发。默认 true，与官方 example 一致；
+        // 关掉后库组件、玻璃表面与 squircle modifier 全部退回正圆弧。
+        LocalSquircleEnabled provides app.squircleEnabled,
         LocalAmoled provides app.amoledEnabled,
         LocalWideLayout provides wide,
         LocalRailInset provides railInset,

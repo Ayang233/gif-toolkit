@@ -15,23 +15,23 @@
 set -euo pipefail
 
 MIUIX_REPO="https://github.com/compose-miuix-ui/miuix.git"
-# 上游 2cbbe810 = v0.9.5-rc07 + 4 个提交（2026-12-29，`library(icons): Add Font variable symbol (#561)`）。
-# 相对上一轮基线 11f6898c（v0.9.5-rc06 + 48）走了 26 个提交，关键变化：
-#   45e8c6bc 符号图标名称归一化（Album1 → SmartAlbum 等），项目需同步改名
-#   bc8c16f1 新增 TextFieldPreference 组件
-#   fafcda2e / bd59d5be / ab8cf257 GlassBottomSheet 静止头部上下文、progress scrim 对齐 surfaceContainer
-#   abf5e6d5 / 7dd643f7 / 4e515834 / 9d4a4042 / 4129aef7 / 4297de6d / b6fe0599 / 3552609e / 332b4480 / b461048b
-#     玻璃/模糊着色器与 squircle 缓存优化，ProgressiveBlurRadius 32→20dp、新增 ProgressiveBlurOverhang 18dp
-#   0897f512 / 73b8e854 导航中断吸附物理与弹层退场触摸释放修正
-#   c27bc93b NumberPicker 拖动/惯性释放时发出数值变化
-#   fd21be92 Maven Central 发布包聚合（工具链版本未变：AGP 9.5.3 / Kotlin 2.5.0 / CMP 1.13.0）
-# 本轮升级记录见 docs/miuix-baseline-11f6898c-to-2cbbe810-diff.md。
+# 上游 beb68883 = v0.9.5-rc08 + 1 个提交（2026-12-30，`fix(basic): Add squircle clip to TabRow (#564)`）。
+# 相对上一轮基线 2cbbe810（v0.9.5-rc07 + 4）走了 13 个提交，关键变化：
+#   5f9d8ace / db780fdf / 48795841 / b87a3499 / 41c85734 玻璃着色器合并、共享与两趟混合（GlassColorBlend）
+#   cc064acc 玻璃底栏/侧栏徽标保持正圆并夹在栏内
+#   40b062d8 / 3834c4f7 squircle 轮廓缓存、关闭 modifier 节点自动失效
+#   ad63f881 修复快速连点玻璃下拉状态粘连
+#   9584eaf5 弹层开场期间保持内容同步
+#   14a5fe7c（v0.9.5-rc08）只在关闭有焦点的对话框时隐藏 IME
+#   f68fd9fb squircle 平台行为与用法文档；beb68883 TabRow 加 squircle 裁剪
+# 工具链未变：AGP 9.5.3 / Kotlin 2.5.0 / CMP 1.13.0。
+# 本轮升级记录见 docs/miuix-baseline-2cbbe810-to-beb68883-diff.md。
 # 若在受限网络下（github.com:443 不可达）本机无法 fetch 到这个提交，
 # 脚本会保留当前 HEAD 继续，不会把已有源码切走。
-PINNED_REF="2cbbe810"
+PINNED_REF="beb68883"
 # 该提交的 git tree（内容哈希）。受限网络下本机可能没有这个 commit 对象
 # （例如用 release tarball 落地的基线），此时用 tree 校验等价性：tree 相同即"代码就是这一版"。
-PINNED_TREE="b7dc1612dbc33f10b04848d2231cb6d01e0cdcdf"
+PINNED_TREE="2a74c56bff0bf7e41c45313887b1177a8c61d17d"
 REF="${1:-$PINNED_REF}"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

@@ -363,23 +363,36 @@ adb shell am start -n com.ayang.giftoolkit/.MainActivity
 
 ## 构建环境的两个坑
 
-1. 基线是 Miuix **`2cbbe810`**（= `v0.9.5-rc07` + 4 个提交，2026-12-29，
-   `library(icons): Add Font variable symbol (#561)`），相对上一轮 `11f6898c`（`v0.9.5-rc06` + 48）
-   走了 26 个提交；逐项差异见 `docs/miuix-baseline-11f6898c-to-2cbbe810-diff.md`。
-   更早的 `11f6898c`（见 `docs/miuix-baseline-02da3840-to-11f6898c-diff.md`）、
+1. 基线是 Miuix **`beb68883`**（= `v0.9.5-rc08` + 1 个提交，2026-12-30，
+   `fix(basic): Add squircle clip to TabRow (#564)`），相对上一轮 `2cbbe810`（`v0.9.5-rc07` + 4）
+   走了 13 个提交；逐项差异见 `docs/miuix-baseline-2cbbe810-to-beb68883-diff.md`。
+   更早的 `2cbbe810`（见 `docs/miuix-baseline-11f6898c-to-2cbbe810-diff.md`）、
+   `11f6898c`（见 `docs/miuix-baseline-02da3840-to-11f6898c-diff.md`）、
    `02da3840`（见 `docs/miuix-baseline-e7c108ee-to-02da3840-diff.md`）、
    `e7c108ee`（见 `docs/miuix-baseline-3c560868-to-e7c108ee-diff.md`）、
    `3c560868`（见 `docs/miuix-baseline-b00169ba-to-3c560868-diff.md`）、
    `b00169ba`、`3526cfe2`（= `v0.9.5-beta03`）、`f3829d3d`（见 `docs/os4-round12-audit.md`）、
    `3177a684`（见 `docs/miuix-baseline-3177a684-to-5ff41ba9-diff.md`），升级前定制面清单见
    `docs/upgrade-prep-customization-inventory.md`。
-   **`2cbbe810` 这一轮工具链零变化**（AGP 9.5.3 / Kotlin 2.5.0 / Compose Multiplatform 1.13.0 /
+   **`beb68883` 这一轮工具链零变化**（AGP 9.5.3 / Kotlin 2.5.0 / Compose Multiplatform 1.13.0 /
    compileSdk 37.2 / Gradle 9.9.4 全部不变）。KGP / `org.jetbrains.kotlin.plugin.compose` /
    `org.jetbrains.compose` 以及 `compose.runtime|foundation|ui` 这几处版本号必须**一起改**，
    漏一处会在编译器插件阶段报 "Compose compiler 与 runtime 版本不匹配"。
    升级前先看上游 `GlassTopAppBar` / `GlassNavigationBar` / `GlassBottomSheet` 的默认值有没有变 ——
    这几处我们**故意**不传参数、吃默认值，上游一改观感就跟着变。
-   `2cbbe810` 这一轮的观感/API 变化都已在 `docs/os4-round13-audit.md` 对账：
+   `beb68883` 这一轮的观感/API 变化都已在 `docs/os4-round14-audit.md` 对账：
+   - **玻璃着色器合并与特化**（`5f9d8ace` / `db780fdf` / `48795841` / `b87a3499` / `41c85734`）：
+     新增内部 `GlassColorBlend`，删除 `GlassShader` / `GlassUniforms`；公开新增
+     `RenderEffect.chainWith`。内置材质自动生效；本项目不传 `material`，无调用点改动。
+   - **玻璃底栏/侧栏徽标保圆**（`cc064acc`）：本项目导航项不带 `badge`，未使用 `Badge`，无改动。
+   - **squircle 缓存与文档**（`40b062d8` / `3834c4f7` / `f68fd9fb` / `beb68883`）：API 未变，
+     `LocalSquircleEnabled` 默认 `true`；`TabRow` 加 squircle 裁剪（未使用）。本轮补「平滑圆角」
+     独立开关并在根部下发 `LocalSquircleEnabled`（与玻璃开关分开持久化，符合 miuix-skills `theme.md`）。
+   - **玻璃下拉快速连点修复**（`ad63f881`）：`GlassDropdownPreference` 等自动生效。
+   - **弹层内容 / IME 修复**（`9584eaf5` / `14a5fe7c`）：`MiuixPopupUtils` 用 `movableContentOf`
+     延迟插入内容、只在关闭有焦点的对话框时隐藏 IME；自动生效。
+   - **没有破坏性 API 变更**：切到 `beb68883` 后未改源码即编译通过。
+   上一轮 `2cbbe810` 的对账记录（保留）：
    - **符号图标名称归一化**（`45e8c6bc`）：`Album1` → `SmartAlbum`、`Album2` → `Album`、`Close1` → `Close` 等。
      本项目只命中 `ToolCatalog.kt` 的 `Album1`，已改为 `SmartAlbum`（同一图形）；其余用到的符号名未变。
    - **新增 `TextFieldPreference`**（`bc8c16f1`）：单行「标题 + 右对齐输入」偏好行。本项目的字幕输入是

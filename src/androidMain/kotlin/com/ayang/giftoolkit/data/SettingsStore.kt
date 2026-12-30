@@ -11,7 +11,8 @@ import com.ayang.giftoolkit.ThemeMode
  * 用户看到的现象是「设置完退出重进就失效」。这里用 SharedPreferences 落盘，
  * 启动时同步读取，改动即写。
  *
- * 只存三个纯外观开关，不放业务数据；没有引入 DataStore 是为了不额外拉协程/序列化依赖。
+ * 只存纯外观开关（主题模式 / 动态取色 / AMOLED / 玻璃 / 平滑圆角 / 预测性返回），
+ * 不放业务数据；没有引入 DataStore 是为了不额外拉协程/序列化依赖。
  */
 class SettingsStore(context: Context) {
 
@@ -63,6 +64,19 @@ class SettingsStore(context: Context) {
             prefs.edit().putBoolean(KEY_AMOLED, value).apply()
         }
 
+    /**
+     * 平滑圆角（squircle）：开启时卡片、弹层等走连续曲率圆角，关闭后退回正圆弧。
+     *
+     * 与玻璃开关分开存储 —— 这是 miuix-skills `theme.md` 的要求（「Persist smoothCorners and
+     * blurEnabled separately」），也是官方 `ThemeSettingsPage` 把两个开关分两行摆的原因：
+     * 关掉模糊不等于关掉超圆角，两者由 `LocalSquircleEnabled` 与 `LocalGlassEnabled` 各自控制。
+     */
+    var squircleEnabled: Boolean
+        get() = prefs.getBoolean(KEY_SQUIRCLE, true)
+        set(value) {
+            prefs.edit().putBoolean(KEY_SQUIRCLE, value).apply()
+        }
+
     var backAnimation: BackAnimation
         get() = prefs.getString(KEY_BACK_ANIM, null)
             ?.let { saved -> BackAnimation.entries.firstOrNull { it.name == saved } }
@@ -75,6 +89,7 @@ class SettingsStore(context: Context) {
         const val KEY_THEME = "theme_mode"
         const val KEY_MONET = "monet_enabled"
         const val KEY_AMOLED = "amoled_enabled"
+        const val KEY_SQUIRCLE = "squircle_enabled"
         const val KEY_BACK_ANIM = "back_animation"
         const val KEY_TIER = "surface_tier"
         /** 枚举档位时代的取值，只用于迁移。 */

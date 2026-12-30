@@ -38,14 +38,15 @@ enum class BackAnimation(val label: String, val summary: String) {
 /**
  * 跨屏共享的状态，只放真正全局的东西。
  *
- * 外观三项（主题 / 动态取色 / 玻璃）走 [SettingsStore] 落盘：读的时候取内存里的快照，
- * 写的时候同时更新快照与磁盘，所以界面立即响应、重启后仍然保留。
+ * 外观项（主题 / 动态取色 / AMOLED / 玻璃 / 平滑圆角 / 返回动画）走 [SettingsStore] 落盘：
+ * 读的时候取内存里的快照，写的时候同时更新快照与磁盘，所以界面立即响应、重启后仍然保留。
  */
 class AppState(private val store: SettingsStore) {
 
     private var themeModeState by mutableStateOf(store.themeMode)
     private var monetEnabledState by mutableStateOf(store.monetEnabled)
     private var glassEnabledState by mutableStateOf(store.glassEnabled)
+    private var squircleEnabledState by mutableStateOf(store.squircleEnabled)
     private var amoledEnabledState by mutableStateOf(store.amoledEnabled)
     private var backAnimationState by mutableStateOf(store.backAnimation)
 
@@ -92,6 +93,16 @@ class AppState(private val store: SettingsStore) {
             if (value != glassEnabledState) {
                 glassEnabledState = value
                 store.glassEnabled = value
+            }
+        }
+
+    /** 平滑圆角开关（squircle），下发给 `LocalSquircleEnabled`。 */
+    var squircleEnabled: Boolean
+        get() = squircleEnabledState
+        set(value) {
+            if (value != squircleEnabledState) {
+                squircleEnabledState = value
+                store.squircleEnabled = value
             }
         }
 
